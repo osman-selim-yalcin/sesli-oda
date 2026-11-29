@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sesli Oda</title>
   <!-- Dil: İngilizce seçiliyse sözlüğü sayfa çizilmeden yükler (public/i18n.js) -->
-  <script src="/i18n.js?v=yapboz2"></script>
+  <script src="/i18n.js?v=yapboz3"></script>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <meta name="theme-color" content="#0E0F13">
@@ -1230,7 +1230,7 @@
               </div>
               <div id="yapboz-rules-pop" class="pop sayi-pop" popover>
                 <p>Bir resim ve zorluk seç: Kolay 100, Orta 300, Zor 500 parça. Yapboz odaya kaydedilir; odadaki herkes açıp aynı yapbozu birlikte çözer, kim neyi sürüklüyorsa canlı görünür.</p>
-                <p>Parçayı doğru komşusunun yanına bırakınca yapışır; birleşen parçalar birlikte taşınır. Birinin tuttuğu parçayı o bırakana kadar başkası alamaz.</p>
+                <p>Parçayı başka bir parçanın yanına hizalı bırakınca yapışır, yanlış komşu olsa bile; birleşen parçalar birlikte taşınır. İlerleme yalnız doğru birleşmeleri sayar. Yanlış birleşeni ayırmak için tek parça moduna geç ya da Shift'e basılı tutarak parçayı çek. Birinin tuttuğu parçayı o bırakana kadar başkası alamaz.</p>
                 <p>Fare tekerleği ya da iki parmakla yakınlaştır, boş yeri sürükleyerek kaydır. Odada en fazla 10 yapboz olur.</p>
               </div>
               <p id="yapboz-full" class="muted small" hidden>Odada 10 yapboz var; yenisi için önce birini sil.</p>
@@ -1276,6 +1276,7 @@
               </div>
               <button id="yapboz-preview" type="button" class="yz-btn yz-corner" title="Resmi göster" aria-label="Resmi göster" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1"/></svg></button>
               <div class="yz-toolbar" role="toolbar" aria-label="Yapboz araçları">
+                <button id="yapboz-single" type="button" class="yz-btn yz-mode" title="Grup taşınıyor (Shift: tek parça)" aria-label="Grup taşınıyor (Shift: tek parça)" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" class="yz-ic-group"><path d="M3 5h6.5v2.2a1.6 1.6 0 1 1 0 3V12H3zM12.5 5H19v7h-6.5V9.8a1.6 1.6 0 1 0 0-3zM3 13.5h6.5v2.3a1.6 1.6 0 1 0 0 3V20H3zM12.5 13.5H19V20h-6.5"/></svg><svg viewBox="0 0 24 24" aria-hidden="true" class="yz-ic-one" style="display:none"><path d="M6 7h4a2 2 0 1 1 4 0h4v4a2 2 0 1 1 0 4v4h-4a2 2 0 1 0-4 0H6v-4a2 2 0 1 0 0-4z"/></svg></button>
                 <button id="yapboz-fit" type="button" class="yz-btn" title="Sığdır" aria-label="Sığdır"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
                 <button id="yapboz-zoom-in" type="button" class="yz-btn" title="Yakınlaştır" aria-label="Yakınlaştır"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5M10.5 8v5M8 10.5h5"/></svg></button>
                 <button id="yapboz-zoom-out" type="button" class="yz-btn" title="Uzaklaştır" aria-label="Uzaklaştır"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5M8 10.5h5"/></svg></button>
@@ -1710,7 +1711,7 @@
   <script src="/theme.js?v=kis9"></script>
   <script src="/dev.js"></script>
   <script src="/sfx.js"></script>
-  <script src="/app.js?v=yapboz2"></script>
+  <script src="/app.js?v=yapboz3"></script>
   <script src="/hedef.js?v=i18n"></script>
   <script src="/takimada-kurallar.js?v=3d"></script>
   <script src="/yedikapi-kurallar.js?v=3d"></script>
@@ -1727,9 +1728,9 @@
   <script src="/dorttas.js?v=boards1"></script>
   <script src="/duvar-core.js?v=1"></script>
   <script src="/duvar.js?v=boards1"></script>
-  <script src="/yapboz-core.js?v=1"></script>
+  <script src="/yapboz-core.js?v=3"></script>
   <script src="/art/yapboz/index.js?v=1"></script>
-  <script src="/yapboz.js?v=2"></script>
+  <script src="/yapboz.js?v=3"></script>
   <script src="/besharf-words.js?v=1"></script>
   <script src="/besharf.js?v=boards1"></script>
   <script src="/kart-fx.js?v=2"></script>

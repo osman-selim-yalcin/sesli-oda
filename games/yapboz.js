@@ -222,10 +222,24 @@ function create({ io, getRoom, postSystem, store, IMAGE_TYPES = {}, IMAGE_MAX_BY
       const l = liveOf(p.id);
       const h = l.held.get(g);
       if (h && h.sid !== socket.id) return reply(ack, { error: 'Bu parçayı başkası tutuyor.' });
+      // piece verilirse (tek parça modu) o parça grubundan koparılıp tek başına tutulur.
+      const piece = msg.piece;
+      if (piece !== undefined && (!Number.isInteger(piece) || p.g[piece] !== g)) return reply(ack, { error: 'Bu parça yok.' });
       for (const [og, oh] of [...l.held]) if (oh.sid === socket.id && og !== g) release(c.code, p.id, og);
-      l.held.set(g, { sid: socket.id, name: c.name, at: Date.now() });
-      socket.to(channel(c.code, p.id)).emit('yapboz:held', { id: p.id, g, by: c.name });
-      reply(ack, {});
+      let take = g;
+      if (piece !== undefined) {
+        const changed = Y.detach(p, piece);
+        if (changed.length) {
+          release(c.code, p.id, g);
+          take = piece;
+          socket.to(channel(c.code, p.id)).emit('yapboz:split', { id: p.id, pieces: changed });
+          save(c.code);
+          sendList(c.code);
+        }
+      }
+      l.held.set(take, { sid: socket.id, name: c.name, at: Date.now() });
+      socket.to(channel(c.code, p.id)).emit('yapboz:held', { id: p.id, g: take, by: c.name });
+      reply(ack, piece !== undefined && take !== g ? { g: take } : {});
     });
 
     // Tutulan grup (yoksa null).

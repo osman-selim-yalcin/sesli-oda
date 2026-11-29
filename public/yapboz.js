@@ -167,6 +167,7 @@
   let showPreview = matchMedia('(min-width: 721px)').matches && localStorage.getItem('yz-card') !== '0';
   let ghost = false;     // çerçevenin içinde silik resim
   let dark = localStorage.getItem('yz-dark') === '1';
+  let single = localStorage.getItem('yz-single') === '1'; // tek parça modu: tutulan parça grubundan kopar
   let hitCtx = null;
 
   const size = () => ({ pw: cur.w / cur.cols, ph: cur.h / cur.rows });
@@ -238,9 +239,27 @@
       c.strokeStyle = 'rgba(255,255,255,.35)';
       c.stroke(path);
       c.restore();
-      pieces.push({ cv, ox: bx - h.x, oy: by - h.y, path, hx: h.x, hy: h.y });
+      pieces.push({ cv, mips: mipsOf(cv), ox: bx - h.x, oy: by - h.y, path, hx: h.x, hy: h.y });
     }
     resort();
+  }
+
+  // Uzaklaştırınca tırtıklı görünmesin diye parçanın yarı, çeyrek ve sekizde bir boyutlu kopyaları
+  // yüksek kaliteli küçültmeyle bir kez hazırlanır; çizimde ekrandaki boyuta en yakın (ondan küçük olmayan) kopya kullanılır.
+  function mipsOf(cv) {
+    const out = [cv];
+    let src = cv;
+    for (let k = 0; k < 3 && src.width > 8 && src.height > 8; k++) {
+      const m = document.createElement('canvas');
+      m.width = Math.ceil(src.width / 2);
+      m.height = Math.ceil(src.height / 2);
+      const c = m.getContext('2d');
+      c.imageSmoothingQuality = 'high';
+      c.drawImage(src, 0, 0, m.width, m.height);
+      out.push(m);
+      src = m;
+    }
+    return out;
   }
 
   function resort() {
@@ -305,6 +324,8 @@
     ctx.lineWidth = 1.5 / view.scale;
     ctx.strokeRect(0, 0, cur.w, cur.h);
     if (pieces.length) {
+      const lvl = Math.max(0, Math.min(3, Math.floor(-Math.log2(view.scale * dpr))));
+      ctx.imageSmoothingQuality = 'medium';
       for (const i of order) {
         const p = pieces[i];
         let x = cur.x[i] + p.ox;
@@ -315,7 +336,9 @@
           x += a.dx * k;
           y += a.dy * k;
         }
-        ctx.drawImage(p.cv, x, y);
+        const m = p.mips[Math.min(lvl, p.mips.length - 1)];
+        if (m === p.cv) ctx.drawImage(p.cv, x, y);
+        else ctx.drawImage(m, x, y, p.cv.width, p.cv.height);
       }
       // başkalarının tuttuğu gruplar: renkli çerçeve ve ad
       const groups = new Map();
@@ -391,11 +414,23 @@
       pan = { x: e.clientX, y: e.clientY };
       return;
     }
-    const g = cur.g[i];
+    let g = cur.g[i];
     const owner = heldBy(g);
     if (owner && owner !== myName) {
       toast('Bu parçayı başkası tutuyor.');
       return;
+    }
+    // Tek parça modu (Shift basılıyken mod tersine döner): parça grubundan koparılır, tek başına taşınır.
+    const alone = single !== e.shiftKey;
+    const grabMsg = { id: cur.id, g };
+    let undo = null;
+    if (alone && cur.g.indexOf(g) !== cur.g.lastIndexOf(g)) {
+      undo = Y.members(cur, g).map((k) => [k, g]);
+      Y.detach(cur, i);
+      delete cur.held[g];
+      grabMsg.piece = i;
+      g = i;
+      resort();
     }
     const a = anchorOf(g);
     drag = { g, offX: w.x - cur.x[a], offY: w.y - cur.y[a], startX: cur.x[a], startY: cur.y[a], lastSent: 0, id: cur.id };
@@ -407,7 +442,7 @@
       const ai = anchorOf(mine.g);
       socket.emit('yapboz:move', { id: cur.id, g: mine.g, x: cur.x[ai], y: cur.y[ai] });
     }, KEEP_MS);
-    emitAck(5000, 'yapboz:grab', { id: cur.id, g }).then((res) => {
+    emitAck(5000, 'yapboz:grab', grabMsg).then((res) => {
       if (res && !res.error) return;
       clearInterval(mine.keep);
       if (drag === mine) {
@@ -415,6 +450,8 @@
         if (cur?.id === mine.id) {
           Y.moveGroup(cur, mine.g, mine.startX, mine.startY);
           delete cur.held[mine.g];
+          if (undo) for (const [k, og] of undo) cur.g[k] = og; // sunucu koparmadı: grup eski haline
+          resort();
           redraw();
         }
       }
@@ -587,6 +624,12 @@
     $('yapboz-preview-box').hidden = !showPreview;
     $('yapboz-preview').setAttribute('aria-pressed', String(showPreview));
     $('yapboz-ghost').setAttribute('aria-pressed', String(ghost));
+    const sb = $('yapboz-single');
+    sb.setAttribute('aria-pressed', String(single));
+    sb.title = single ? 'Tek parça taşınıyor (Shift: grup)' : 'Grup taşınıyor (Shift: tek parça)';
+    sb.setAttribute('aria-label', sb.title);
+    sb.querySelector('.yz-ic-one').style.display = single ? '' : 'none';
+    sb.querySelector('.yz-ic-group').style.display = single ? 'none' : '';
   }
 
   function backToList() {
@@ -666,6 +709,14 @@
     void progress;
   });
 
+  // Başkası tek parça modunda bir parçayı grubundan kopardı: grup kimlikleri yenilenir (konumlar aynı).
+  socket.on('yapboz:split', ({ id, pieces: list_ }) => {
+    if (cur?.id !== id || !Array.isArray(list_)) return;
+    for (const [i, g] of list_) cur.g[i] = g;
+    resort();
+    redraw();
+  });
+
   socket.on('yapboz:reset', ({ puzzle }) => {
     if (cur?.id !== puzzle.id) return;
     show(puzzle);
@@ -723,6 +774,12 @@
     ghost = !ghost;
     applyLook();
     redraw();
+  };
+  $('yapboz-single').onclick = () => {
+    single = !single;
+    localStorage.setItem('yz-single', single ? '1' : '0');
+    applyLook();
+    toast(single ? 'Tek parça modu: tuttuğun parça grubundan ayrılır.' : 'Grup modu: birleşmiş parçalar birlikte taşınır.');
   };
   $('yapboz-invite').onclick = () => $('copy-link')?.click();
   // Esc çözme ekranını kapatır (açık bir pencere ya da yazı alanı yoksa).

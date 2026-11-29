@@ -2468,7 +2468,8 @@ html.yz-open, html.yz-open body { overflow: hidden; }
   .yz-head { top: max(16px, env(safe-area-inset-top)); left: 16px; max-width: calc(100vw - 100px); }
   .yz-close { top: max(12px, env(safe-area-inset-top)); right: 12px; width: 48px; height: 48px; }
   .yz-toolbar { gap: 8px; bottom: max(14px, env(safe-area-inset-bottom)); left: calc(50% + 28px); }
-  .yz-btn { width: 44px; height: 44px; }
+  .yz-btn { width: 40px; height: 40px; }
+  .yz-toolbar { gap: 6px; }
   .yz-corner { left: 12px; bottom: max(14px, env(safe-area-inset-bottom)); }
   .yz-card-info-box { left: 12px; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 54px); width: min(260px, calc(100vw - 24px)); }
   .yz-who { top: max(66px, calc(env(safe-area-inset-top) + 50px)); bottom: auto; left: 16px; right: auto; font-size: 13px; }
