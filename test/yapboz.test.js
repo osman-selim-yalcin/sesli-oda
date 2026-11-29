@@ -103,6 +103,9 @@ test('Yapboz ilerleme: başta 0, hepsi tek grup olunca 100 ve bitti', () => {
   const p = make('kolay');
   assert.equal(Y.progress(p), 0);
   assert.equal(Y.done(p), false);
+  p.g[1] = 0;
+  assert.equal(Y.progress(p), 1, 'ilk birleşme %1');
+  p.g[1] = 1;
   for (let i = 0; i < p.x.length; i++) { const h = Y.home(p, i); p.x[i] = h.x; p.y[i] = h.y; p.g[i] = 0; }
   assert.equal(Y.progress(p), 100);
   assert.equal(Y.done(p), true);
@@ -116,4 +119,183 @@ test('Yapboz kayıt: encode/decode gidiş-dönüş, bozuk kayıt null', () => {
   assert.equal(Y.decode('x'), null);
   assert.equal(Y.decode({ ...Y.encode(p), x: [1, 2] }), null);
   assert.equal(Y.decode({ ...Y.encode(p), level: 'süper' }), null);
+});
+
+// ---------- Sunucu ----------
+const fs = require('node:fs');
+const path = require('node:path');
+const { startServer, client, ack, http } = require('./helpers');
+const JPEG = fs.readFileSync(path.join(__dirname, 'fixtures/yapboz.jpg')); // 240 × 160
+const games = require('../games/yapboz');
+
+let srv;
+const sockets = [];
+before(async () => {
+  srv = await startServer({ env: { YAPBOZ_LOCK_MS: '300', YAPBOZ_UPLOAD_COOLDOWN_MS: '0' } });
+});
+after(async () => {
+  for (const s of sockets) s.close();
+  await srv?.stop();
+});
+
+let seq = 0;
+async function joined(id, name) {
+  const s = await client(srv.url, name);
+  sockets.push(s);
+  const r = await ack(s, 'join', { token: s.token, clientId: name, room: id });
+  assert.equal(r.error, undefined, JSON.stringify(r));
+  s.joinRes = r;
+  return s;
+}
+const until = (s, event, ok = () => true, ms = 4000) => new Promise((resolve, reject) => {
+  const timer = setTimeout(() => { s.off(event, on); reject(new Error(`${event} gelmedi`)); }, ms);
+  function on(data) {
+    if (!ok(data)) return;
+    clearTimeout(timer);
+    s.off(event, on);
+    resolve(data);
+  }
+  s.on(event, on);
+});
+const none = (s, event, ms = 300) => new Promise((resolve, reject) => {
+  const on = (d) => { s.off(event, on); reject(new Error(`beklenmeyen ${event}: ${JSON.stringify(d)}`)); };
+  s.on(event, on);
+  setTimeout(() => { s.off(event, on); resolve(); }, ms);
+});
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function room() {
+  const r = await http(srv.url, 'POST', '/rooms', { token: 'test:osyalcin', body: { name: `Yapboz ${++seq}` } });
+  return r.json.room.id;
+}
+const create = (s, extra = {}) => ack(s, 'yapboz:create', { level: 'kolay', data: JPEG, type: 'image/jpeg', name: 'Ada', ...extra });
+
+test('Yapboz sunucu: oluşturma listeye düşer, iki kişi açar, kilit, canlı hareket, yapışma', async () => {
+  const code = await room();
+  const a = await joined(code, `Ali${seq}`);
+  const b = await joined(code, `Veli${seq}`);
+  assert.deepEqual(a.joinRes.yapboz, []);
+  const listed = until(b, 'yapboz:list', (l) => l.length === 1);
+  const c = await create(a);
+  assert.equal(c.error, undefined, JSON.stringify(c));
+  const [sum] = await listed;
+  assert.equal(sum.id, c.id);
+  assert.equal(sum.name, 'Ada');
+  assert.ok(sum.pieces >= 90 && sum.pieces <= 110, `parça ${sum.pieces}`);
+  assert.equal(sum.progress, 0);
+  assert.equal(sum.done, false);
+
+  const pa = (await ack(a, 'yapboz:open', { id: c.id })).puzzle;
+  const pb = (await ack(b, 'yapboz:open', { id: c.id })).puzzle;
+  assert.equal(pa.x.length, pa.cols * pa.rows);
+  assert.deepEqual(pa.x, pb.x);
+  assert.deepEqual(pa.held, {});
+
+  const held = until(b, 'yapboz:held', (h) => h.g === 1 && h.by);
+  assert.deepEqual(await ack(a, 'yapboz:grab', { id: c.id, g: 1 }), {});
+  assert.equal((await held).by, `Ali${seq}`);
+  assert.ok((await ack(b, 'yapboz:grab', { id: c.id, g: 1 })).error, 'ikinci tutan alamaz');
+
+  const moved = until(b, 'yapboz:moved');
+  const quiet = none(a, 'yapboz:moved');
+  a.emit('yapboz:move', { id: c.id, g: 1, x: -50, y: -60 });
+  assert.deepEqual(await moved, { id: c.id, g: 1, x: -50, y: -60 });
+  await quiet;
+
+  // 1'i 0'ın sağına neredeyse doğru bırak → birleşir
+  const p = pa;
+  const d = Y.home(p, 1).x - Y.home(p, 0).x;
+  const dropped = until(b, 'yapboz:dropped');
+  a.emit('yapboz:drop', { id: c.id, g: 1, x: pa.x[0] + d + 2, y: pa.y[0] - 1 });
+  const ev = await dropped;
+  assert.equal(ev.id, c.id);
+  assert.equal(ev.pieces.length, 2);
+  assert.ok(ev.pieces.every(([, , , g]) => g === 0));
+  const [i0, i1] = [ev.pieces.find((q) => q[0] === 0), ev.pieces.find((q) => q[0] === 1)];
+  assert.equal(i1[1] - i0[1], d);
+  assert.ok(ev.progress > 0);
+  assert.equal(ev.done, false);
+  const reopened = (await ack(b, 'yapboz:open', { id: c.id })).puzzle;
+  assert.equal(reopened.g[1], 0, 'durum sunucuda');
+});
+
+test('Yapboz sunucu: tutan kopunca ya da hareketsiz kalınca kilit düşer', async () => {
+  const code = await room();
+  const a = await joined(code, `Ali${seq}`);
+  const b = await joined(code, `Veli${seq}`);
+  const { id } = await create(a);
+  await ack(a, 'yapboz:open', { id });
+  await ack(b, 'yapboz:open', { id });
+  await ack(a, 'yapboz:grab', { id, g: 3 });
+  const free = until(b, 'yapboz:held', (h) => h.g === 3 && h.by === null);
+  a.close();
+  await free;
+  assert.deepEqual(await ack(b, 'yapboz:grab', { id, g: 3 }), {});
+  // 300 ms hareketsizlik
+  const timeout = until(b, 'yapboz:held', (h) => h.g === 3 && h.by === null, 2000);
+  await timeout;
+  assert.deepEqual(await ack(b, 'yapboz:grab', { id, g: 3 }), {});
+});
+
+test('Yapboz sunucu: en fazla 10 yapboz, silme, bozuk girdiler yok sayılır', async () => {
+  const code = await room();
+  const a = await joined(code, `Ali${seq}`);
+  const ids = [];
+  for (let k = 0; k < 10; k++) {
+    const r = await create(a, { level: k % 2 ? 'kolay' : 'orta' });
+    assert.equal(r.error, undefined, JSON.stringify(r));
+    ids.push(r.id);
+  }
+  assert.ok((await create(a)).error, '11. yapboz');
+  const left = until(a, 'yapboz:list', (l) => l.length === 9);
+  assert.deepEqual(await ack(a, 'yapboz:delete', { id: ids[0] }), {});
+  await left;
+
+  assert.ok((await create(a, { level: 'süper' })).error);
+  assert.ok((await create(a, { data: Buffer.from('not an image at all') })).error);
+  assert.ok((await create(a, { data: Buffer.alloc(3 * 1024 * 1024 + 10, 0xff) })).error, 'çok büyük');
+  assert.ok((await create(a, { data: undefined, preset: 'uydurma' })).error);
+  assert.ok((await ack(a, 'yapboz:open', { id: 'yok' })).error);
+
+  const id = ids[1];
+  const before = (await ack(a, 'yapboz:open', { id })).puzzle;
+  assert.ok((await ack(a, 'yapboz:grab', { id, g: 99999 })).error);
+  assert.ok((await ack(a, 'yapboz:grab', { id: ids[2], g: 0 })).error, 'açmadığı yapboz');
+  await ack(a, 'yapboz:grab', { id, g: 0 });
+  a.emit('yapboz:move', { id, g: 0, x: NaN, y: 5 });
+  a.emit('yapboz:move', { id, g: 0, x: 'a', y: {} });
+  a.emit('yapboz:move', { id: 'yok', g: 0, x: 1, y: 1 });
+  a.emit('yapboz:drop', { id, g: 0, x: Infinity, y: 1 });
+  a.emit('yapboz:delete', null);
+  await sleep(200);
+  const after_ = (await ack(a, 'yapboz:open', { id })).puzzle;
+  assert.equal(after_.x[0], before.x[0]);
+  assert.equal(after_.y[0], before.y[0]);
+});
+
+test('Yapboz sunucu: yüklenen resim adresinden sunulur, uydurma adres 404', async () => {
+  const code = await room();
+  const a = await joined(code, `Ali${seq}`);
+  const { id } = await create(a);
+  const { puzzle } = await ack(a, 'yapboz:open', { id });
+  assert.match(puzzle.image, /^\/yapboz-img\/[\w-]{36}$/);
+  assert.equal(puzzle.w, 240);
+  assert.equal(puzzle.h, 160);
+  const res = await fetch(srv.url + puzzle.image);
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('content-type'), 'image/jpeg');
+  assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal(Buffer.compare(Buffer.from(await res.arrayBuffer()), JPEG), 0);
+  assert.equal((await fetch(srv.url + '/yapboz-img/00000000-0000-0000-0000-000000000000')).status, 404);
+});
+
+test('Yapboz kayıt yükleme: bozuk kayıtlar atlanır, geçerliler listelenir', () => {
+  const saved = [];
+  const mod = games.create({ io: { to: () => ({ emit() {} }) }, getRoom: () => null, postSystem() {}, store: { save: (...a) => saved.push(a), putFile() {}, getFile: async () => null, deleteFile() {} } });
+  const p = make('kolay');
+  mod.load('oda', [Y.encode(p), { bozuk: 1 }, null, 'x']);
+  const list = mod.summaries('oda');
+  assert.equal(list.length, 1);
+  assert.equal(list[0].id, p.id);
+  mod.load('oda2', 'bozuk');
+  assert.deepEqual(mod.summaries('oda2'), []);
 });

@@ -351,6 +351,19 @@ I18N.add({
   "{0} Kemal dedi ama ortağında dörtlü yok. +1 {1}": "{0} called Kemal but their partner had no four of a kind. +1 {1}",
   "{0}: Kes! {1} yakalandı. +1 {2}": "{0}: Cut! {1} was caught. +1 {2}",
   "{0} Kes dedi ama rakipte dörtlü yok. +1 {1}": "{0} called Cut but no opponent had four of a kind. +1 {1}",
+  // ---- Yapboz ----
+  "Zorluk seçilmedi.": "No difficulty chosen.",
+  "Odada en fazla 10 yapboz olabilir; önce birini sil.": "A room can have at most 10 puzzles; delete one first.",
+  "Bu resim bulunamadı.": "This picture was not found.",
+  "Bu dosya kullanılamadı (desteklenmeyen tür ya da çok büyük).": "This file could not be used (unsupported type or too large).",
+  "Resim çok küçük.": "The picture is too small.",
+  "Bu yapboz bulunamadı.": "This puzzle was not found.",
+  "Bu yapboz açık değil.": "This puzzle is not open.",
+  "Bu parça yok.": "This piece does not exist.",
+  "Bu parçayı başkası tutuyor.": "Someone else is holding this piece.",
+  "Yapboz bitmeden baştan başlatılamaz.": "A puzzle can only be restarted once it is finished.",
+  "🧩 \"{0}\" yapbozu tamamlandı!": "🧩 The \"{0}\" puzzle is complete!",
+
   // ---- Dört Taş ve Beş Harf ----
   "{0} Dört Taş başlattı: {1}. {2} başlıyor.": "{0} started Four Stones: {1}. {2} goes first.",
   "bilgisayara karşı ({0})": "against the computer ({0})",

@@ -159,7 +159,9 @@ const YAPBOZ = (() => {
       if (i % cols < cols - 1 && p.g[i] === p.g[i + 1]) joined++;
       if (i + cols < p.g.length && p.g[i] === p.g[i + cols]) joined++;
     }
-    return Math.floor((joined * 100) / total);
+    // İlk birleşme en az %1, %100 yalnız bitince görünür.
+    if (joined === total) return 100;
+    return Math.min(99, Math.max(joined ? 1 : 0, Math.round((joined * 100) / total)));
   }
 
   const done = (p) => p.g.every((g) => g === p.g[0]);

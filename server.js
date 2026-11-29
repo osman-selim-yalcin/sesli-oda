@@ -307,6 +307,14 @@ app.get('/card-img/:id', async (req, res) => {
   res.send(img.buf);
 });
 
+// Yapboz için yüklenen resimler (games/yapboz.js); hazır set /art/yapboz/ altında statik.
+app.get('/yapboz-img/:id', async (req, res) => {
+  const img = await yapboz.getImage(req.params.id);
+  if (!img) return res.status(404).end();
+  res.set({ 'Content-Type': img.type, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, max-age=86400' });
+  res.send(img.buf);
+});
+
 app.get('/img/:id', (req, res) => {
   const img = images.get(req.params.id);
   if (!img) return res.status(404).end();
@@ -799,7 +807,7 @@ function enterRoom(socket, account, clientId, roomId, home = roomId) {
   if (pendingHome && pendingHome !== home && !rooms.get(pendingHome) && !merge.partnerOf(pendingHome)) sweepMutes(pendingHome);
   roomsChanged();
   const homeReg = (home !== roomCode && roomStore.get(home)) || reg;
-  return { rejoined, id: socket.id, epoch, room: roomStore.view(reg, account), home: roomStore.view(homeReg, account), modMuted, color, peers, media: mediaState(room), sharer: room.sharer, chat: room.chat, history: room.history, customSfx: customSfxList(room), tierLists: room.tierLists.map(tierListView), timing: timingView(room), dino: room.dino, dinoBoard: room.dinoBoard, bot: room.bot, oneriler: oneriView(), kelimePool: room.kelimePool, kelime: kelimeView(room.kelime, name), memory: memoryView(room.memory), sayi: sayiView(room.sayi, name), hedef: hedef.view(room.hedef, name), hedefBoard: hedef.board(), takimada: room.takimada, yedikapi: kutu.yedikapiView(room.yedikapi, name), yedikapiInventory: true, yorunge: room.yorunge, kural: kural.view(room.kural, name), mantik: mantik.view(room.mantik, name), mantikBoard: boards.mantikBoard(), okumaBoard: boards.okumaBoard(), duelBoards: boards.duelBoards(), daktilo: daktilo.view(room.daktilo), daktiloBoard: daktilo.board(), xox: xox.view(room.xox), dorttas: dorttas.view(room.dorttas), duvar: duvar.view(room.duvar), besharf: besharf.view(name), kart: kartGames.views(room, name), memoryBoard: memoryBoard(room), klotski: { levels: KLOTSKI_LEVELS, board: klotskiBoard(room) }, radio: radioView(room), lobbies: room.lobbies, profiles: accounts.profiles() };
+  return { rejoined, id: socket.id, epoch, room: roomStore.view(reg, account), home: roomStore.view(homeReg, account), modMuted, color, peers, media: mediaState(room), sharer: room.sharer, chat: room.chat, history: room.history, customSfx: customSfxList(room), tierLists: room.tierLists.map(tierListView), timing: timingView(room), dino: room.dino, dinoBoard: room.dinoBoard, bot: room.bot, oneriler: oneriView(), kelimePool: room.kelimePool, kelime: kelimeView(room.kelime, name), memory: memoryView(room.memory), sayi: sayiView(room.sayi, name), hedef: hedef.view(room.hedef, name), hedefBoard: hedef.board(), takimada: room.takimada, yedikapi: kutu.yedikapiView(room.yedikapi, name), yedikapiInventory: true, yorunge: room.yorunge, kural: kural.view(room.kural, name), mantik: mantik.view(room.mantik, name), mantikBoard: boards.mantikBoard(), okumaBoard: boards.okumaBoard(), duelBoards: boards.duelBoards(), daktilo: daktilo.view(room.daktilo), daktiloBoard: daktilo.board(), xox: xox.view(room.xox), dorttas: dorttas.view(room.dorttas), duvar: duvar.view(room.duvar), yapboz: yapboz.summaries(room.code), besharf: besharf.view(name), kart: kartGames.views(room, name), memoryBoard: memoryBoard(room), klotski: { levels: KLOTSKI_LEVELS, board: klotskiBoard(room) }, radio: radioView(room), lobbies: room.lobbies, profiles: accounts.profiles() };
 }
 
 // Soketi bulunduğu odadan çıkarır (soket bağlı kalabilir). grace: sayfa yenilemesi için "ayrıldı"
@@ -816,6 +824,7 @@ function leaveRoom(socket, { grace, quiet = false }) {
   // Yenileme sırasında zaten silinmiş olabilir.
   const user = room?.users.get(socket.id);
   if (!room || !room.users.delete(socket.id)) return;
+  yapboz.left(socket); // tuttuğu parçalar hemen serbest kalır
   stopSharing(room, roomCode, socket.id);
   io.to(roomCode).emit('user-left', socket.id);
   roomsChanged();
@@ -880,6 +889,7 @@ function closeRoom({ id, name }) {
     pendingHomes.delete(key);
   }
   if (rooms.has(id)) dropRoom(id);
+  yapboz.purge(id); // kapanan odanın yapbozları ve resimleri
   mutes.clearRoom(id); // sahip susturmaları; yönetici susturmaları hesaba bağlı, kalır
 }
 
@@ -1910,6 +1920,7 @@ io.on('connection', (socket) => {
   xox.bind(socket, () => code); // İttirmeli XOX (games/xox.js)
   dorttas.bind(socket, () => code); // Dört Taş (games/dorttas.js)
   duvar.bind(socket, () => code); // Duvar (games/duvar.js)
+  yapboz.bind(socket, () => code); // Yapboz (games/yapboz.js)
   besharf.bind(socket, () => code); // Beş Harf (games/besharf.js)
   boards.bind(socket, () => code); // Hızlı okuma sonuçları (games/boards.js)
   kartGames.bind(socket, () => code); // Kağıt oyunları (games/kart.js)
@@ -3248,6 +3259,7 @@ const xox = require('./games/xox').create({ io, rooms, getRoom, postSystem, rand
 // Dört Taş: games/dorttas.js
 const dorttas = require('./games/dorttas').create({ io, rooms, getRoom, postSystem, rand, BOT, onDone: (game) => boards.duelDone('dorttas', game) });
 // Duvar: games/duvar.js (kurallar public/duvar-core.js)
+const yapboz = require('./games/yapboz').create({ io, getRoom, postSystem, store, IMAGE_TYPES, IMAGE_MAX_BYTES }); // Yapboz (ortak, kalıcı)
 const duvar = require('./games/duvar').create({ io, rooms, getRoom, postSystem, rand, BOT, onDone: (game) => boards.duelDone('duvar', game) });
 // Beş Harf (günlük kelime): games/besharf.js
 const besharf = require('./games/besharf').create({ io, getRoom, postSystem, BOT, store, SHARED, JOINED });
@@ -3577,6 +3589,7 @@ async function loadSaved() {
     }
     if (kind === 'history') histories.set(room, data);
     if (kind === 'kelimeler') kelimePools.set(room, data);
+    if (kind === 'yapboz') yapboz.load(room, data);
     if (kind === 'sfx') customSfxByRoom.set(room, new Map(data.map((fx) => [fx.id, { buf: null, label: fx.label, by: fx.by }])));
     if (kind === 'tierlists') {
       tierListsByRoom.set(room, data.map((l) => ({ ...l, cards: new Map(l.cards.map((c) => [c.id, c])) })));
