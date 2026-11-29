@@ -214,14 +214,16 @@ test('Yapboz sunucu: oluşturma listeye düşer, iki kişi açar, kilit, canlı 
   a.emit('yapboz:drop', { id: c.id, g: 1, x: -120 + d + 2, y: 200 - 1 });
   const ev = await dropped;
   assert.equal(ev.id, c.id);
-  assert.equal(ev.pieces.length, 2);
-  assert.ok(ev.pieces.every(([, , , g]) => g === 0));
+  // en az 0 ve 1 birleşir (rastgele saçılmış başka bir komşu da tesadüfen yapışabilir)
+  assert.ok(ev.pieces.length >= 2, JSON.stringify(ev));
+  assert.ok(ev.pieces.every(([, , , g]) => g === ev.pieces[0][3]));
+  assert.ok(ev.pieces.some((q) => q[0] === 0) && ev.pieces.some((q) => q[0] === 1));
   const [i0, i1] = [ev.pieces.find((q) => q[0] === 0), ev.pieces.find((q) => q[0] === 1)];
   assert.equal(i1[1] - i0[1], d);
   assert.ok(ev.progress > 0);
   assert.equal(ev.done, false);
   const reopened = (await ack(b, 'yapboz:open', { id: c.id })).puzzle;
-  assert.equal(reopened.g[1], 0, 'durum sunucuda');
+  assert.equal(reopened.g[1], reopened.g[0], 'durum sunucuda');
 });
 
 test('Yapboz sunucu: tutan kopunca ya da hareketsiz kalınca kilit düşer', async () => {
