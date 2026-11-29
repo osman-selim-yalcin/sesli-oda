@@ -1559,8 +1559,8 @@ $('now-pop-room').onclick = () => {
 // / oda listesi, /uyeler (listede, yönetici); odanın içinde /oda/<id> sıra, /oda/<id>/gecmis, /oda/<id>/radyo,
 // /oda/<id>/oyunlar (oyun kartları), /oda/<id>/oyunlar/tier/<liste no>, /oda/<id>/oyunlar/kelime ...
 
-const GAMES = ['tier', 'timing', 'dino', 'kelime', 'memory', 'klotski', 'sayi', 'takimada', 'yedikapi', 'yorunge', 'kural', 'hedef', 'mantik', 'xox', 'dorttas', 'duvar', 'besharf', 'blackjack', 'arasinda', 'poker', 'pisti', 'batak', 'kemal', 'daktilo', 'okuma', 'peacock', 'oner'];
-const GAME_PATHS = { tier: 'tier', timing: 'sure', dino: 'dinozor', kelime: 'kelime', memory: 'esini-bul', klotski: 'kaydirmaca', sayi: 'sayi-bulmaca', takimada: 'takimada', yedikapi: 'yedi-kapi', yorunge: 'yorunge-kusatmasi', kural: 'gizli-kural', hedef: 'hedef-sayi', mantik: 'mantik-tablosu', xox: 'ittirmeli-xox', dorttas: 'dort-tas', duvar: 'duvar', besharf: 'bes-harf', blackjack: 'blackjack', arasinda: 'arasinda', poker: 'poker', pisti: 'pisti', batak: 'batak', kemal: 'kemal', daktilo: 'daktilo', okuma: 'hizli-okuma', peacock: 'tavus', oner: 'oner' };
+const GAMES = ['tier', 'timing', 'dino', 'kelime', 'memory', 'klotski', 'sayi', 'takimada', 'yedikapi', 'yorunge', 'kural', 'hedef', 'mantik', 'xox', 'dorttas', 'duvar', 'yapboz', 'besharf', 'blackjack', 'arasinda', 'poker', 'pisti', 'batak', 'kemal', 'daktilo', 'okuma', 'peacock', 'oner'];
+const GAME_PATHS = { tier: 'tier', timing: 'sure', dino: 'dinozor', kelime: 'kelime', memory: 'esini-bul', klotski: 'kaydirmaca', sayi: 'sayi-bulmaca', takimada: 'takimada', yedikapi: 'yedi-kapi', yorunge: 'yorunge-kusatmasi', kural: 'gizli-kural', hedef: 'hedef-sayi', mantik: 'mantik-tablosu', xox: 'ittirmeli-xox', dorttas: 'dort-tas', duvar: 'duvar', yapboz: 'yapboz', besharf: 'bes-harf', blackjack: 'blackjack', arasinda: 'arasinda', poker: 'poker', pisti: 'pisti', batak: 'batak', kemal: 'kemal', daktilo: 'daktilo', okuma: 'hizli-okuma', peacock: 'tavus', oner: 'oner' };
 
 function viewPath(view) {
   const base = `/oda/${view.room}`;
@@ -2098,6 +2098,8 @@ function openGame(name) {
   if (name === 'xox') window.renderXox?.(); // public/xox.js
   if (name === 'dorttas') window.renderDorttas?.(); // public/dorttas.js
   if (name === 'duvar') window.renderDuvar?.(); // public/duvar.js
+  if (name === 'yapboz') window.renderYapboz?.(); // public/yapboz.js
+  else window.leaveYapboz?.(); // açık yapboz kapanır, tutulan parça serbest kalır
   if (name === 'besharf') window.renderBesharf?.(); // public/besharf.js
   if (['blackjack', 'arasinda', 'poker', 'pisti', 'batak', 'kemal'].includes(name)) window.renderKart?.(name); // public/kart.js
   if (name === 'okuma') renderOkuma(); // public/okuma.js
@@ -7063,6 +7065,7 @@ function applyJoin(res) {
   window.setXox?.(res.xox); // public/xox.js (yüklenemediyse giriş bozulmasın)
   window.setDorttas?.(res.dorttas); // public/dorttas.js
   window.setDuvar?.(res.duvar); // public/duvar.js
+  window.setYapboz?.(res.yapboz); // public/yapboz.js
   window.setBesharf?.(res.besharf); // public/besharf.js
   window.setKart?.(res.kart); // public/kart.js
   setRadio(res.radio);
@@ -7221,6 +7224,7 @@ function resetRoomState() {
   window.setKart?.(null);
   window.setXox?.(null);
   window.setDorttas?.(null);
+  window.setYapboz?.(null);
   setDino(null);
   Chip.stop();
   setRadio(null);
@@ -7761,6 +7765,7 @@ const GAME_INFO = {
   dino: { hue: 130, group: 'Hız ve refleks', desc: 'Engellerden zıplayarak koş', players: '1–7 kişi' },
   peacock: { hue: 185, group: 'Hız ve refleks', desc: 'Yakında', soon: true },
   kelime: { hue: 265, group: 'Birlikte', desc: 'Biri anlatır, diğerleri bilir', players: '2–6 kişi' },
+  yapboz: { hue: 18, group: 'Birlikte', desc: 'Aynı yapbozu odayla birlikte çöz', players: 'Herkes' },
   tier: { hue: 35, group: 'Birlikte', desc: 'Birlikte sıralama listeleri', players: 'Herkes' },
   oner: { hue: 90, group: 'Diğer', desc: 'Eklenmesini istediğin oyunu anlat' },
 };

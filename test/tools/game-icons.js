@@ -130,6 +130,10 @@ const ICONS = {
     <circle p="T" cx="24" cy="21" r="3.5"/>
     <circle p="T" cx="33" cy="21" r="3.5"/>
     <circle p="tf" cx="24" cy="5.5" r="3.5"/>`,
+  // Yapboz: çıkıntılı bir parça ve yanına oturacak ikinci parçanın köşesi
+  yapboz: `
+    <path p="tf" d="M8 14h9a4.5 4.5 0 1 1 9 0h9v9a4.5 4.5 0 1 1 0 9v9H26a4.5 4.5 0 1 0-9 0H8v-9a4.5 4.5 0 1 0 0-9Z"/>
+    <path p="t" d="M38 26h4v16H30v-4"/>`,
   // Duvar: kare ızgaranın üstünde piyon, önünde bir duvar
   duvar: `
     <rect p="if" x="6" y="6" width="36" height="36" rx="5"/>
