@@ -335,3 +335,59 @@ test('Yapboz sunucu: hazır resimle oluşturma', async () => {
   assert.equal(sum.thumb, `/art/yapboz/${ART[0].thumb}`);
   assert.equal((await fetch(srv.url + puzzle.image)).status, 200);
 });
+
+// JPEG'in SOF başlığındaki boyutu değiştirir (içerik aynı kalır).
+function withSize(buf, w, h) {
+  const b = Buffer.from(buf);
+  let i = 2;
+  while (i + 9 < b.length) {
+    const m = b[i + 1];
+    if (m >= 0xc0 && m <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(m)) { b.writeUInt16BE(h, i + 5); b.writeUInt16BE(w, i + 7); return b; }
+    i += 2 + b.readUInt16BE(i + 2);
+  }
+  throw new Error('SOF yok');
+}
+
+test('Yapboz sunucu: başlığında dev ya da çok uzun boyut yazan resim reddedilir', async () => {
+  const code = await room();
+  const a = await joined(code, `Ali${seq}`);
+  assert.deepEqual(games.jpegSize(withSize(JPEG, 65535, 65535)), { w: 65535, h: 65535 });
+  assert.ok((await create(a, { data: withSize(JPEG, 65535, 65535) })).error, 'dev boyut');
+  assert.ok((await create(a, { data: withSize(JPEG, 2401, 1600) })).error, '2400 üstü');
+  assert.ok((await create(a, { data: withSize(JPEG, 100, 2400) })).error, '1:24 oran');
+  assert.equal((await create(a, { data: withSize(JPEG, 2400, 1600) })).error, undefined, '2400 × 1600 geçer');
+});
+
+test('Yapboz sunucu: kilit zaman aşımında tutana doğru konum gönderilir, kilitsiz hareket düzeltilir', async () => {
+  const code = await room();
+  const a = await joined(code, `Ali${seq}`);
+  const { id } = await create(a);
+  const { puzzle } = await ack(a, 'yapboz:open', { id });
+  await ack(a, 'yapboz:grab', { id, g: 5 });
+  const fix = until(a, 'yapboz:dropped', (e) => e.from === 5, 2000);
+  const ev = await fix; // 300 ms hareketsizlik
+  const p5 = ev.pieces.find((q) => q[0] === 5);
+  assert.deepEqual([p5[1], p5[2]], [puzzle.x[5], puzzle.y[5]], 'sunucudaki yer');
+  // kilit yokken gelen bırakma: tutmayana düzeltme döner, sunucu konumu değişmez
+  const fix2 = until(a, 'yapboz:dropped', (e) => e.from === 5);
+  a.emit('yapboz:drop', { id, g: 5, x: 10, y: 10 });
+  const ev2 = await fix2;
+  const q5 = ev2.pieces.find((q) => q[0] === 5);
+  assert.deepEqual([q5[1], q5[2]], [puzzle.x[5], puzzle.y[5]]);
+});
+
+test('Yapboz kalıcılık: resim depoya yüklenemezse yapboz açılmaz', async () => {
+  const io = { to: () => ({ emit() {} }), in: () => ({ socketsLeave() {} }) };
+  const handlers = {};
+  const socket = { id: 's1', on: (e, f) => { handlers[e] = f; }, join() {}, leave() {}, to: () => ({ emit() {} }) };
+  const room_ = { code: 'oda', users: new Map([['s1', { name: 'Ali' }]]) };
+  const mod = games.create({
+    io, getRoom: () => room_, postSystem() {},
+    store: { save() {}, putFile: async () => false, getFile: async () => null, deleteFile() {} },
+    IMAGE_TYPES: { 'image/jpeg': (b) => b[0] === 0xff && b[1] === 0xd8 },
+  });
+  mod.bind(socket, () => 'oda');
+  const res = await new Promise((r) => handlers['yapboz:create']({ level: 'kolay', data: JPEG, type: 'image/jpeg' }, r));
+  assert.ok(res.error, JSON.stringify(res));
+  assert.deepEqual(mod.summaries('oda'), []);
+});

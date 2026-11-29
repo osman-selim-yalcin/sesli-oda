@@ -693,6 +693,7 @@ I18N.add({
   "Parça alınamadı.": "Could not take the piece.",
   "Resim yüklenemedi.": "The picture could not be loaded.",
   "Bu yapboz silindi.": "This puzzle was deleted.",
+  "Parça bırakıldı; yerini başkası değiştirmiş olabilir.": "The piece was released; someone else may have moved it.",
   "Yüklenen resim": "Uploaded picture",
   "Kopenhag limanı": "Copenhagen harbour",
   "Amalfi kıyısı": "Amalfi coast",

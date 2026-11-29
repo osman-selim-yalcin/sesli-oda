@@ -12,6 +12,7 @@
   const ART = window.YAPBOZ_ART || [];
   const LEVEL_LABEL = { kolay: 'Kolay', orta: 'Orta', zor: 'Zor' };
   const MOVE_MS = 50;
+  const KEEP_MS = 10000; // parmak kıpırdamadan tutarken kilit düşmesin diye bu aralıkla konum yollanır
   const ANIM_MS = 90;
   const UPLOAD_SIDE = 2400;
   const UPLOAD_MAX = 3 * 1024 * 1024;
@@ -394,8 +395,14 @@
     raise(g);
     cur.held[g] = myName;
     const mine = drag;
+    drag.keep = setInterval(() => {
+      if (drag !== mine || cur?.id !== mine.id) return clearInterval(mine.keep);
+      const ai = anchorOf(mine.g);
+      socket.emit('yapboz:move', { id: cur.id, g: mine.g, x: cur.x[ai], y: cur.y[ai] });
+    }, KEEP_MS);
     emitAck(5000, 'yapboz:grab', { id: cur.id, g }).then((res) => {
       if (res && !res.error) return;
+      clearInterval(mine.keep);
       if (drag === mine) {
         drag = null;
         if (cur?.id === mine.id) {
@@ -443,6 +450,7 @@
   function endDrag() {
     const d = drag;
     drag = null;
+    if (d) clearInterval(d.keep);
     if (!d || !cur || cur.id !== d.id) return;
     const a = anchorOf(d.g);
     socket.emit('yapboz:drop', { id: cur.id, g: d.g, x: cur.x[a], y: cur.y[a] });
@@ -597,6 +605,13 @@
 
   socket.on('yapboz:dropped', ({ id, from, pieces: list_, progress, done }) => {
     if (cur?.id !== id) return;
+    // Sürüklediğim grup için gelen bu olay bir düzeltmedir (kilidim düşmüş): sürükleme biter, grup sunucudaki yerine döner.
+    if (drag && drag.g === from) {
+      clearInterval(drag.keep);
+      drag = null;
+      pointers.clear();
+      toast('Parça bırakıldı; yerini başkası değiştirmiş olabilir.');
+    }
     const now = performance.now();
     let snapped = false;
     for (const [i, x, y, g] of list_) {

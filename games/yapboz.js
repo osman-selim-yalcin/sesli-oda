@@ -24,6 +24,8 @@ const UPLOAD_COOLDOWN = process.env.YAPBOZ_UPLOAD_COOLDOWN_MS != null ? Number(p
 const MOVE_GAP = 30; // ms; istemci 50 ms'de bir yollar, daha sıkı gelen hareket atlanır
 const NAME_MAX = 40;
 const MIN_SIDE = 100; // px; daha küçük resimden yapboz olmaz
+const MAX_SIDE = 2400; // px; istemci bundan büyüğünü küçültüp yollar (başlıktaki dev boyut sekmeleri çökertir)
+const MAX_RATIO = 4; // uzun kenar / kısa kenar
 
 // JPEG'in SOF bölümünden genişlik ve yükseklik; bulunamazsa null.
 function jpegSize(buf) {
@@ -83,6 +85,11 @@ function create({ io, getRoom, postSystem, store, IMAGE_TYPES = {}, IMAGE_MAX_BY
     lists.set(code, data.map((o) => Y.decode(o)).filter(Boolean).slice(0, MAX));
   }
 
+  // Grubun sunucudaki yeri (yapboz:dropped biçiminde): kilidi düşen ya da kilitsiz hareket eden istemci düzelir.
+  function correction(p, g) {
+    return { id: p.id, from: g, pieces: Y.members(p, g).map((i) => [i, p.x[i], p.y[i], g]), progress: Y.progress(p), done: p.done };
+  }
+
   function release(code, id, g) {
     const l = live.get(id);
     if (!l?.held.delete(g)) return;
@@ -110,8 +117,13 @@ function create({ io, getRoom, postSystem, store, IMAGE_TYPES = {}, IMAGE_MAX_BY
       for (const [g, h] of [...l.held]) {
         if (now - h.at < LOCK_MS) continue;
         const cur = opened.get(h.sid);
-        if (cur) release(cur.code, id, g);
-        else l.held.delete(g);
+        if (!cur) {
+          l.held.delete(g);
+          continue;
+        }
+        release(cur.code, id, g);
+        const p = find(cur.code, id);
+        if (p) io.to(h.sid).emit('yapboz:dropped', correction(p, g)); // tutan hâlâ sürüklüyor olabilir: sunucudaki yere döner
       }
     }
   }, Math.max(50, Math.min(1000, LOCK_MS / 3)));
@@ -142,7 +154,7 @@ function create({ io, getRoom, postSystem, store, IMAGE_TYPES = {}, IMAGE_MAX_BY
       reply(ack, c ? summaries(c.code) : []);
     });
 
-    socket.on('yapboz:create', (msg, ack) => {
+    socket.on('yapboz:create', async (msg, ack) => {
       const c = ctx();
       if (!c) return reply(ack, { error: 'Odada değilsin.' });
       const { level, preset, data, type } = msg || {};
@@ -162,11 +174,15 @@ function create({ io, getRoom, postSystem, store, IMAGE_TYPES = {}, IMAGE_MAX_BY
         }
         const size = jpegSize(data);
         if (!size || size.w < MIN_SIDE || size.h < MIN_SIDE) return reply(ack, { error: 'Resim çok küçük.' });
+        if (size.w > MAX_SIDE || size.h > MAX_SIDE || Math.max(size.w, size.h) > MAX_RATIO * Math.min(size.w, size.h)) {
+          return reply(ack, { error: 'Bu dosya kullanılamadı (desteklenmeyen tür ya da çok büyük).' });
+        }
         if (Date.now() - lastUpload < UPLOAD_COOLDOWN) return reply(ack, { error: 'Biraz bekle, çok hızlı yüklüyorsun.' });
         lastUpload = Date.now();
         const uuid = crypto.randomUUID();
+        if (!(await store.putFile(`yapboz/${uuid}`, data, type))) return reply(ack, { error: 'Resim kaydedilemedi, biraz sonra tekrar dene.' });
+        if (list.length >= MAX) return reply(ack, { error: 'Odada en fazla 10 yapboz olabilir; önce birini sil.' }); // beklerken dolduysa
         uploads.set(uuid, { buf: data, type });
-        store.putFile(`yapboz/${uuid}`, data, type);
         image = `/yapboz-img/${uuid}`;
         ({ w, h } = size);
         name = 'Yüklenen resim';
@@ -220,10 +236,17 @@ function create({ io, getRoom, postSystem, store, IMAGE_TYPES = {}, IMAGE_MAX_BY
     };
     const anchor = (p, g) => p.g.indexOf(g);
 
+    // Tutmadığı grubu oynatan (kilidi düşmüş) istemciye grubun gerçek yeri gönderilir.
+    const stale = (c, msg) => {
+      const p = c && mine(c.code, msg?.id);
+      if (p && Number.isInteger(msg.g) && p.g.includes(msg.g)) socket.emit('yapboz:dropped', correction(p, msg.g));
+    };
+
     socket.on('yapboz:move', (msg) => {
       const c = ctx();
       const got = holding(c, msg);
-      if (!got || Date.now() - lastMove < MOVE_GAP) return;
+      if (!got) return stale(c, msg);
+      if (Date.now() - lastMove < MOVE_GAP) return;
       const { p, h } = got;
       if (!Y.moveGroup(p, msg.g, msg.x, msg.y)) return;
       lastMove = Date.now();
@@ -235,7 +258,7 @@ function create({ io, getRoom, postSystem, store, IMAGE_TYPES = {}, IMAGE_MAX_BY
     socket.on('yapboz:drop', (msg) => {
       const c = ctx();
       const got = holding(c, msg);
-      if (!got) return;
+      if (!got) return stale(c, msg);
       const { p } = got;
       const l = live.get(p.id);
       Y.moveGroup(p, msg.g, msg.x, msg.y); // geçersiz konumda grup son yerinde bırakılır
