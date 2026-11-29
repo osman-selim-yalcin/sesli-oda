@@ -164,7 +164,9 @@
   let pinch = null;
   let dirty = true;
   let raf = 0;
-  let showPreview = false;
+  let showPreview = matchMedia('(min-width: 721px)').matches && localStorage.getItem('yz-card') !== '0';
+  let ghost = false;     // çerçevenin içinde silik resim
+  let dark = localStorage.getItem('yz-dark') === '1';
   let hitCtx = null;
 
   const size = () => ({ pw: cur.w / cur.cols, ph: cur.h / cur.rows });
@@ -291,11 +293,16 @@
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.setTransform(view.scale * dpr, 0, 0, view.scale * dpr, -view.x * view.scale * dpr, -view.y * view.scale * dpr);
-    // çerçeve
-    ctx.fillStyle = 'rgba(255,255,255,.05)';
+    // çerçeve (zemine göre açık ya da koyu), istenirse içinde silik resim
+    ctx.fillStyle = dark ? 'rgba(255,255,255,.04)' : 'rgba(0,0,0,.035)';
     ctx.fillRect(0, 0, cur.w, cur.h);
-    ctx.strokeStyle = 'rgba(255,255,255,.25)';
-    ctx.lineWidth = 2 / view.scale;
+    if (ghost && image) {
+      ctx.globalAlpha = 0.22;
+      ctx.drawImage(image, 0, 0, cur.w, cur.h);
+      ctx.globalAlpha = 1;
+    }
+    ctx.strokeStyle = dark ? 'rgba(255,255,255,.18)' : 'rgba(0,0,0,.14)';
+    ctx.lineWidth = 1.5 / view.scale;
     ctx.strokeRect(0, 0, cur.w, cur.h);
     if (pieces.length) {
       for (const i of order) {
@@ -510,6 +517,7 @@
     anim.clear();
     $('yapboz-lobby').hidden = true;
     $('yapboz-play').hidden = false;
+    document.documentElement.classList.add('yz-open');
     setupCanvas();
     renderHead();
     if (same && pieces.length) {
@@ -534,30 +542,51 @@
     redraw();
   }
 
+  const PERSON = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" class="fill"/><path d="M4 20c.9-3.6 4-5.5 8-5.5s7.1 1.9 8 5.5Z" class="fill"/></svg>';
+
   function renderHead() {
     if (!cur) return;
     const s = list.find((x) => x.id === cur.id);
+    const artName = isArtName(cur.name);
     $('yapboz-title').textContent = cur.name;
-    $('yapboz-title').translate = isArtName(cur.name);
+    $('yapboz-title').translate = artName;
     const pct = Y.progress(cur);
     $('yapboz-progress').textContent = cur.done ? 'Tamamlandı!' : `%${pct}`;
     $('yapboz-progress-bar').style.width = `${pct}%`;
     $('yapboz-reset').hidden = !cur.done;
+    // sağ alt: çözenler ve sayısı
+    const solvers = s?.solvers?.length ? s.solvers : [myName];
     const who = $('yapboz-who');
-    who.replaceChildren(...(s?.solvers || []).map(makeAvatar));
+    const avs = el('span', 'yz-avs');
+    avs.append(...solvers.slice(0, 5).map(makeAvatar));
+    const n = solvers.length;
+    who.replaceChildren(avs, el('span', null, n === 1 ? '1 kişi' : `${n} kişi`));
+    if (!avs.childElementCount) avs.innerHTML = PERSON;
+    // sol alt kart: resim, ad, parça sayısı, fotoğraf kaynağı
+    $('yapboz-info-name').textContent = cur.name;
+    $('yapboz-info-name').translate = artName;
+    $('yapboz-info-meta').textContent = `${cur.cols * cur.rows} parça · ${LEVEL_LABEL[cur.level] || ''}`.replace(/ · $/, '');
     const art = ART.find((a) => `/art/yapboz/${a.file}` === cur.image);
     const credit = $('yapboz-credit');
     credit.hidden = !art;
     if (art) {
-      credit.replaceChildren('Fotoğraf: ');
-      const link = el('a', null, `${art.credit} · ${art.license} · Wikimedia Commons`);
+      const by = el('span', null, `${art.credit} · ${art.license}`);
+      by.translate = false;
+      const link = el('a', null, 'Kaynağı gör');
       link.href = art.source;
       link.target = '_blank';
       link.rel = 'noopener';
-      link.translate = false;
-      credit.append(link);
+      credit.replaceChildren('Fotoğraf: ', by, el('br'), link);
     }
     $('yapboz-done').hidden = !cur.done;
+  }
+
+  function applyLook() {
+    const play = $('yapboz-play');
+    play.classList.toggle('dark', dark);
+    $('yapboz-preview-box').hidden = !showPreview;
+    $('yapboz-preview').setAttribute('aria-pressed', String(showPreview));
+    $('yapboz-ghost').setAttribute('aria-pressed', String(ghost));
   }
 
   function backToList() {
@@ -569,6 +598,7 @@
     image = null;
     $('yapboz-play').hidden = true;
     $('yapboz-lobby').hidden = false;
+    document.documentElement.classList.remove('yz-open');
     renderList();
   }
 
@@ -680,9 +710,30 @@
   $('yapboz-zoom-out').onclick = () => { const r = canvas.getBoundingClientRect(); zoomAt({ x: r.left + r.width / 2, y: r.top + r.height / 2 }, 0.8); redraw(); };
   $('yapboz-preview').onclick = () => {
     showPreview = !showPreview;
-    $('yapboz-preview-box').hidden = !showPreview;
-    $('yapboz-preview').classList.toggle('active', showPreview);
+    localStorage.setItem('yz-card', showPreview ? '1' : '0');
+    applyLook();
   };
+  $('yapboz-contrast').onclick = () => {
+    dark = !dark;
+    localStorage.setItem('yz-dark', dark ? '1' : '0');
+    applyLook();
+    redraw();
+  };
+  $('yapboz-ghost').onclick = () => {
+    ghost = !ghost;
+    applyLook();
+    redraw();
+  };
+  $('yapboz-invite').onclick = () => $('copy-link')?.click();
+  // Esc çözme ekranını kapatır (açık bir pencere ya da yazı alanı yoksa).
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || $('yapboz-play').hidden || e.defaultPrevented) return;
+    if (document.querySelector(':popover-open:not(#toasts)') || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName)) return;
+    backToList();
+  });
+  // Tam ekran düzen: çözme ekranı oda arayüzünün dışına, body'ye taşınır.
+  document.body.append($('yapboz-play'));
+  applyLook();
   $('yapboz-reset').onclick = async () => {
     const res = await emitAck(5000, 'yapboz:reset', { id: cur?.id });
     if (res?.error) toast(res.error);
@@ -697,6 +748,7 @@
       pieces = [];
       $('yapboz-play').hidden = true;
       $('yapboz-lobby').hidden = false;
+      document.documentElement.classList.remove('yz-open');
     } else if (wantOpen && list.some((s) => s.id === wantOpen)) {
       openPuzzle(wantOpen);
     } else if (wantOpen) backToList();

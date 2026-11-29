@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sesli Oda</title>
   <!-- Dil: İngilizce seçiliyse sözlüğü sayfa çizilmeden yükler (public/i18n.js) -->
-  <script src="/i18n.js?v=yapboz1"></script>
+  <script src="/i18n.js?v=yapboz2"></script>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <meta name="theme-color" content="#0E0F13">
@@ -13,7 +13,7 @@
   <link id="theme-css" rel="stylesheet" href="/themes/gece.css" data-theme="gece">
   <link rel="stylesheet" href="/css/base.css">
   <link rel="stylesheet" href="/css/shell.css?v=171">
-  <link rel="stylesheet" href="/css/games.css?v=boards1">
+  <link rel="stylesheet" href="/css/games.css?v=yapboz2">
   <link rel="preload" href="/vendor/fonts/nunito/Nunito-wght.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/vendor/fonts/geist/Geist-wght.woff2" as="font" type="font/woff2" crossorigin>
 </head>
@@ -1253,29 +1253,37 @@
               </div>
               <div id="yapboz-list" class="yz-list"></div>
             </div>
+            <!-- Çözme ekranı: açılınca body'ye taşınır ve tüm ekranı kaplar (oda arayüzü arkada kalır) -->
             <div id="yapboz-play" class="yz-play" hidden>
-              <div class="yz-top">
-                <button id="yapboz-back" type="button" class="sm ghost">← Liste</button>
+              <canvas id="yapboz-canvas" class="yz-canvas" aria-label="Yapboz tahtası"></canvas>
+              <div class="yz-head">
                 <strong id="yapboz-title" class="yz-title" translate="no"></strong>
-                <div class="yz-bar yz-bar-top"><i id="yapboz-progress-bar"></i></div>
-                <span id="yapboz-progress" class="small yz-pct"></span>
-                <div id="yapboz-who" class="yz-who"></div>
+                <span id="yapboz-progress" class="yz-pct"></span>
+                <div class="yz-bar"><i id="yapboz-progress-bar"></i></div>
               </div>
-              <div class="yz-stage">
-                <canvas id="yapboz-canvas" class="yz-canvas" aria-label="Yapboz tahtası"></canvas>
-                <div class="yz-tools">
-                  <button id="yapboz-zoom-in" type="button" class="sm ghost" title="Yakınlaştır" aria-label="Yakınlaştır">+</button>
-                  <button id="yapboz-zoom-out" type="button" class="sm ghost" title="Uzaklaştır" aria-label="Uzaklaştır">−</button>
-                  <button id="yapboz-fit" type="button" class="sm ghost">Sığdır</button>
-                  <button id="yapboz-preview" type="button" class="sm ghost">Resmi göster</button>
-                </div>
-                <div id="yapboz-preview-box" class="yz-preview" hidden><img id="yapboz-preview-img" alt=""></div>
-                <div id="yapboz-done" class="yz-done" role="status" hidden>
-                  <strong>Tamamlandı! 🧩</strong>
-                  <button id="yapboz-reset" type="button" class="sm ghost" hidden>Baştan başla</button>
+              <button id="yapboz-back" type="button" class="yz-close" title="Kapat" aria-label="Kapat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+              <div id="yapboz-done" class="yz-done" role="status" hidden>
+                <strong>Tamamlandı! 🧩</strong>
+                <button id="yapboz-reset" type="button" class="sm" hidden>Baştan başla</button>
+              </div>
+              <div id="yapboz-preview-box" class="yz-card-info-box" hidden>
+                <img id="yapboz-preview-img" alt="">
+                <div class="yz-info-text">
+                  <strong id="yapboz-info-name" class="yz-info-name" translate="no"></strong>
+                  <span id="yapboz-info-meta" class="yz-info-meta"></span>
+                  <p id="yapboz-credit" class="yz-credit" hidden></p>
                 </div>
               </div>
-              <p id="yapboz-credit" class="muted small yz-credit" hidden></p>
+              <button id="yapboz-preview" type="button" class="yz-btn yz-corner" title="Resmi göster" aria-label="Resmi göster" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1"/></svg></button>
+              <div class="yz-toolbar" role="toolbar" aria-label="Yapboz araçları">
+                <button id="yapboz-fit" type="button" class="yz-btn" title="Sığdır" aria-label="Sığdır"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+                <button id="yapboz-zoom-in" type="button" class="yz-btn" title="Yakınlaştır" aria-label="Yakınlaştır"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5M10.5 8v5M8 10.5h5"/></svg></button>
+                <button id="yapboz-zoom-out" type="button" class="yz-btn" title="Uzaklaştır" aria-label="Uzaklaştır"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5M8 10.5h5"/></svg></button>
+                <button id="yapboz-contrast" type="button" class="yz-btn" title="Zemin rengi" aria-label="Zemin rengi"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16Z" class="fill"/></svg></button>
+                <button id="yapboz-ghost" type="button" class="yz-btn" title="Silik resim" aria-label="Silik resim" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="1.5"/><path d="M3.5 16l5-5 4 4 3-3 4.5 4.5"/><circle cx="15.5" cy="9" r="1.4"/></svg></button>
+                <button id="yapboz-invite" type="button" class="yz-btn" title="Davet linkini kopyala" aria-label="Davet linkini kopyala"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9.5" cy="8.5" r="3.5"/><path d="M3 19c.8-3.3 3.3-5 6.5-5s5.7 1.7 6.5 5M18.5 7v6M15.5 10h6"/></svg></button>
+              </div>
+              <div id="yapboz-who" class="yz-who"></div>
             </div>
           </div>
 
@@ -1702,7 +1710,7 @@
   <script src="/theme.js?v=kis9"></script>
   <script src="/dev.js"></script>
   <script src="/sfx.js"></script>
-  <script src="/app.js?v=yapboz1"></script>
+  <script src="/app.js?v=yapboz2"></script>
   <script src="/hedef.js?v=i18n"></script>
   <script src="/takimada-kurallar.js?v=3d"></script>
   <script src="/yedikapi-kurallar.js?v=3d"></script>
@@ -1721,7 +1729,7 @@
   <script src="/duvar.js?v=boards1"></script>
   <script src="/yapboz-core.js?v=1"></script>
   <script src="/art/yapboz/index.js?v=1"></script>
-  <script src="/yapboz.js?v=1"></script>
+  <script src="/yapboz.js?v=2"></script>
   <script src="/besharf-words.js?v=1"></script>
   <script src="/besharf.js?v=boards1"></script>
   <script src="/kart-fx.js?v=2"></script>

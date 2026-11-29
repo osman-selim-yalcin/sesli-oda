@@ -2415,25 +2415,66 @@ button.radio-tool:hover:where(:not(:disabled)) { background: var(--surface-2); b
 .yz-levels { display: flex; gap: 6px; flex: 1; flex-wrap: wrap; }
 .yz-levels button.active { background: var(--accent-soft); border-color: var(--accent); color: var(--text); }
 
-.yz-play { display: flex; flex-direction: column; gap: 8px; }
-.yz-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-.yz-title { min-width: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.yz-bar-top { flex: 1; min-width: 80px; }
-.yz-who { display: flex; gap: 2px; }
-.yz-stage { position: relative; border-radius: var(--radius-m); overflow: hidden; background: radial-gradient(120% 100% at 50% 0%, color-mix(in srgb, #fff 6%, #1d2230), #12151d); }
-.yz-canvas { display: block; width: 100%; height: clamp(340px, calc(100dvh - 250px), 1100px); touch-action: none; cursor: grab; }
+/* Çözme ekranı: tüm ekranı kaplayan kendi düzeni (oda arayüzü arkada kalır). Renkler temadan bağımsızdır. */
+html.yz-open, html.yz-open body { overflow: hidden; }
+.yz-play {
+  --yz-bg: #ececec; --yz-ink: #202124; --yz-soft: #5f6368; --yz-btn: #fff; --yz-btn-hover: #f4f4f5; --yz-line: rgba(0, 0, 0, .08);
+  position: fixed; inset: 0; z-index: 500; background: var(--yz-bg); color: var(--yz-ink);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; user-select: none; -webkit-user-select: none;
+}
+.yz-play.dark { --yz-bg: #1b1d22; --yz-ink: #eceef2; --yz-soft: #a3a8b3; --yz-btn: #2a2d34; --yz-btn-hover: #343842; --yz-line: rgba(255, 255, 255, .1); }
+.yz-play[hidden] { display: none; }
+.yz-canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
 .yz-canvas:active { cursor: grabbing; }
-.yz-tools { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
-.yz-tools button { background: color-mix(in srgb, #10131a 70%, transparent); color: #fff; border-color: rgba(255, 255, 255, .25); }
-.yz-tools button.active { background: var(--accent); border-color: var(--accent); }
-.yz-preview { position: absolute; left: 8px; bottom: 8px; width: min(38%, 320px); border-radius: var(--radius-s); overflow: hidden; box-shadow: 0 8px 24px rgba(0, 0, 0, .5); pointer-events: none; }
-.yz-preview img { display: block; width: 100%; }
-.yz-done { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--live) 85%, #000); color: #fff; box-shadow: 0 6px 18px rgba(0, 0, 0, .4); }
-.yz-done button { color: #fff; border-color: rgba(255, 255, 255, .5); }
-.yz-credit { margin: 0; }
-.yz-credit a { color: inherit; }
+.yz-play svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.yz-play svg .fill { fill: currentColor; }
+.yz-btn, .yz-close {
+  display: grid; place-items: center; width: 52px; height: 52px; padding: 0; border: 0; border-radius: 6px;
+  background: var(--yz-btn); color: var(--yz-ink); box-shadow: 0 1px 2px rgba(0, 0, 0, .12), 0 1px 1px var(--yz-line); cursor: pointer;
+  transition: background .15s, transform .1s;
+}
+.yz-btn:hover, .yz-close:hover { background: var(--yz-btn-hover); }
+.yz-btn:active, .yz-close:active { transform: scale(.95); }
+.yz-btn[aria-pressed="true"] { color: #1a73e8; box-shadow: inset 0 0 0 2px #1a73e8; }
+.yz-play.dark .yz-btn[aria-pressed="true"] { color: #8ab4f8; box-shadow: inset 0 0 0 2px #8ab4f8; }
+.yz-close { position: absolute; top: max(24px, env(safe-area-inset-top)); right: max(24px, env(safe-area-inset-right)); width: 56px; height: 56px; border-radius: 50%; box-shadow: none; background: color-mix(in srgb, var(--yz-btn) 70%, transparent); }
+.yz-head { position: absolute; top: max(28px, env(safe-area-inset-top)); left: max(28px, env(safe-area-inset-left)); display: grid; grid-template-columns: auto auto; align-items: baseline; gap: 6px 12px; max-width: min(46vw, 420px); pointer-events: none; }
+.yz-title { font-size: 17px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yz-head .yz-pct { color: var(--yz-soft); font-size: 14px; font-variant-numeric: tabular-nums; }
+.yz-head .yz-bar { grid-column: 1 / -1; width: 180px; height: 4px; background: var(--yz-line); }
+.yz-head .yz-bar i { background: #1a73e8; }
+.yz-play.dark .yz-head .yz-bar i { background: #8ab4f8; }
+.yz-toolbar { position: absolute; left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); transform: translateX(-50%); display: flex; gap: 20px; }
+.yz-corner { position: absolute; left: max(28px, env(safe-area-inset-left)); bottom: max(24px, env(safe-area-inset-bottom)); }
+.yz-card-info-box {
+  position: absolute; left: max(28px, env(safe-area-inset-left)); bottom: calc(max(24px, env(safe-area-inset-bottom)) + 66px);
+  width: 310px; padding: 6px 6px 14px; border-radius: 3px; background: var(--yz-btn); box-shadow: 0 1px 3px rgba(0, 0, 0, .18), 0 4px 14px rgba(0, 0, 0, .08);
+}
+.yz-card-info-box[hidden] { display: none; }
+.yz-card-info-box img { display: block; width: 100%; max-height: 46vh; object-fit: contain; background: var(--yz-line); }
+.yz-info-text { display: grid; gap: 2px; padding: 10px 2px 0; }
+.yz-info-name { font-size: 20px; font-weight: 400; line-height: 1.15; }
+.yz-info-meta { color: var(--yz-soft); font-size: 14px; }
+.yz-credit { margin: 6px 0 0; font-size: 12.5px; color: var(--yz-soft); }
+.yz-credit a { display: inline-block; margin-top: 6px; padding: 7px 12px; border-radius: 4px; background: color-mix(in srgb, #1a73e8 10%, transparent); color: #1a73e8; text-decoration: none; font-size: 14px; }
+.yz-play.dark .yz-credit a { color: #8ab4f8; }
+.yz-who { position: absolute; right: max(32px, env(safe-area-inset-right)); bottom: max(36px, env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 8px; font-size: 16px; }
+.yz-who .yz-avs { display: flex; }
+.yz-who .avatar { width: 26px; height: 26px; font-size: 12px; margin-left: -6px; box-shadow: 0 0 0 2px var(--yz-bg); }
+.yz-who .avatar:first-child { margin-left: 0; }
+.yz-done { position: absolute; top: max(28px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; padding: 10px 18px; border-radius: 999px; background: #188038; color: #fff; box-shadow: 0 6px 18px rgba(0, 0, 0, .25); }
+.yz-done button { background: rgba(255, 255, 255, .15); color: #fff; border-color: rgba(255, 255, 255, .5); }
+@media (max-width: 720px) {
+  .yz-head { top: max(16px, env(safe-area-inset-top)); left: 16px; max-width: calc(100vw - 100px); }
+  .yz-close { top: max(12px, env(safe-area-inset-top)); right: 12px; width: 48px; height: 48px; }
+  .yz-toolbar { gap: 8px; bottom: max(14px, env(safe-area-inset-bottom)); left: calc(50% + 28px); }
+  .yz-btn { width: 44px; height: 44px; }
+  .yz-corner { left: 12px; bottom: max(14px, env(safe-area-inset-bottom)); }
+  .yz-card-info-box { left: 12px; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 54px); width: min(260px, calc(100vw - 24px)); }
+  .yz-who { top: max(66px, calc(env(safe-area-inset-top) + 50px)); bottom: auto; left: 16px; right: auto; font-size: 13px; }
+  .yz-done { top: auto; bottom: calc(max(14px, env(safe-area-inset-bottom)) + 56px); }
+}
 @media (max-width: 640px) {
-  .yz-canvas { height: clamp(320px, calc(100dvh - 230px), 900px); }
-  .yz-title { max-width: 55%; }
   .yz-list { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+}
 }
