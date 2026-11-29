@@ -299,3 +299,31 @@ test('Yapboz kayıt yükleme: bozuk kayıtlar atlanır, geçerliler listelenir',
   mod.load('oda2', 'bozuk');
   assert.deepEqual(mod.summaries('oda2'), []);
 });
+
+test('Yapboz hazır set: dosyalar var, boyutlar doğru, lisans ve yazar dolu', () => {
+  const ART = require('../public/art/yapboz/index.js');
+  assert.ok(ART.length >= 12);
+  assert.equal(new Set(ART.map((a) => a.key)).size, ART.length);
+  for (const a of ART) {
+    const buf = fs.readFileSync(path.join(__dirname, '../public/art/yapboz', a.file));
+    assert.deepEqual(games.jpegSize(buf), { w: a.w, h: a.h }, a.key);
+    assert.ok(fs.existsSync(path.join(__dirname, '../public/art/yapboz', a.thumb)), a.thumb);
+    assert.ok(a.credit && a.license && a.source && a.name && a.nameEn, a.key);
+    assert.ok(buf.length < 3 * 1024 * 1024, `${a.key} çok büyük`);
+  }
+});
+
+test('Yapboz sunucu: hazır resimle oluşturma', async () => {
+  const ART = require('../public/art/yapboz/index.js');
+  const code = await room();
+  const a = await joined(code, `Ali${seq}`);
+  const r = await ack(a, 'yapboz:create', { level: 'zor', preset: ART[0].key });
+  assert.equal(r.error, undefined, JSON.stringify(r));
+  const { puzzle } = await ack(a, 'yapboz:open', { id: r.id });
+  assert.equal(puzzle.image, `/art/yapboz/${ART[0].file}`);
+  assert.equal(puzzle.name, ART[0].name);
+  assert.ok(puzzle.cols * puzzle.rows >= 450 && puzzle.cols * puzzle.rows <= 550);
+  const [sum] = (await ack(a, 'yapboz:list', null));
+  assert.equal(sum.thumb, `/art/yapboz/${ART[0].thumb}`);
+  assert.equal((await fetch(srv.url + puzzle.image)).status, 200);
+});
