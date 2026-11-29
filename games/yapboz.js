@@ -24,7 +24,8 @@ const UPLOAD_COOLDOWN = process.env.YAPBOZ_UPLOAD_COOLDOWN_MS != null ? Number(p
 const MOVE_GAP = 30; // ms; istemci 50 ms'de bir yollar, daha sıkı gelen hareket atlanır
 const NAME_MAX = 40;
 const MIN_SIDE = 100; // px; daha küçük resimden yapboz olmaz
-const MAX_SIDE = 2400; // px; istemci bundan büyüğünü küçültüp yollar (başlıktaki dev boyut sekmeleri çökertir)
+const MAX_SIDE = 4800; // px; istemci bundan büyüğünü küçültüp yollar (başlıktaki dev boyut sekmeleri çökertir)
+const WORLD_SIDE = 2400; // yapboz dünyasının uzun kenarı en fazla bu; büyük resim istemcide ölçeklenip daha keskin kesilir
 const MAX_RATIO = 4; // uzun kenar / kısa kenar
 
 // JPEG'in SOF bölümünden genişlik ve yükseklik; bulunamazsa null.
@@ -42,7 +43,7 @@ function jpegSize(buf) {
   return null;
 }
 
-function create({ io, getRoom, postSystem, store, IMAGE_TYPES = {}, IMAGE_MAX_BYTES = 3 * 1024 * 1024 }) {
+function create({ io, getRoom, postSystem, store, IMAGE_TYPES = {}, IMAGE_MAX_BYTES = 6 * 1024 * 1024 }) {
   const lists = new Map();    // oda kodu -> [yapboz]
   const live = new Map();     // yapboz id -> { held: Map<g, { sid, name, at }>, solvers: Map<sid, name> }
   const opened = new Map();   // soket id -> { code, id }
@@ -184,7 +185,9 @@ function create({ io, getRoom, postSystem, store, IMAGE_TYPES = {}, IMAGE_MAX_BY
         if (list.length >= MAX) return reply(ack, { error: 'Odada en fazla 10 yapboz olabilir; önce birini sil.' }); // beklerken dolduysa
         uploads.set(uuid, { buf: data, type });
         image = `/yapboz-img/${uuid}`;
-        ({ w, h } = size);
+        const k = Math.min(1, WORLD_SIDE / Math.max(size.w, size.h));
+        w = Math.round(size.w * k);
+        h = Math.round(size.h * k);
         name = 'Yüklenen resim';
       }
       if (typeof msg.name === 'string' && msg.name.trim()) name = msg.name.trim().slice(0, NAME_MAX);

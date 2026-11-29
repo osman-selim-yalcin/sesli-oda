@@ -372,6 +372,10 @@ test('Yapboz hazır set: dosyalar var, boyutlar doğru, lisans ve yazar dolu', (
     assert.ok(fs.existsSync(path.join(__dirname, '../public/art/yapboz', a.thumb)), a.thumb);
     assert.ok(a.credit && a.license && a.source && a.name && a.nameEn, a.key);
     assert.ok(buf.length < 3 * 1024 * 1024, `${a.key} çok büyük`);
+    // yüksek çözünürlüklü sürüm: aynı oran, en az 1,3 kat büyük
+    const hd = games.jpegSize(fs.readFileSync(path.join(__dirname, '../public/art/yapboz', a.hd)));
+    assert.ok(hd && hd.w >= a.w * 1.3, `${a.key} hd ${JSON.stringify(hd)}`);
+    assert.ok(Math.abs(hd.w / hd.h - a.w / a.h) < 0.002, `${a.key} hd oranı`);
   }
 });
 
@@ -407,9 +411,14 @@ test('Yapboz sunucu: başlığında dev ya da çok uzun boyut yazan resim redded
   const a = await joined(code, `Ali${seq}`);
   assert.deepEqual(games.jpegSize(withSize(JPEG, 65535, 65535)), { w: 65535, h: 65535 });
   assert.ok((await create(a, { data: withSize(JPEG, 65535, 65535) })).error, 'dev boyut');
-  assert.ok((await create(a, { data: withSize(JPEG, 2401, 1600) })).error, '2400 üstü');
+  assert.ok((await create(a, { data: withSize(JPEG, 4801, 1600) })).error, '4800 üstü');
   assert.ok((await create(a, { data: withSize(JPEG, 100, 2400) })).error, '1:24 oran');
   assert.equal((await create(a, { data: withSize(JPEG, 2400, 1600) })).error, undefined, '2400 × 1600 geçer');
+  // büyük resim olduğu gibi saklanır, yapbozun dünyası uzun kenarı 2400 olacak biçimde küçülür (istemci resmi ölçekler)
+  const big = await create(a, { data: withSize(JPEG, 4800, 3000) });
+  assert.equal(big.error, undefined, '4800 × 3000 geçer');
+  const pz = (await ack(a, 'yapboz:open', { id: big.id })).puzzle;
+  assert.deepEqual([pz.w, pz.h], [2400, 1500]);
 });
 
 test('Yapboz sunucu: kilit zaman aşımında tutana doğru konum gönderilir, kilitsiz hareket düzeltilir', async () => {

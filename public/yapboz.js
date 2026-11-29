@@ -14,8 +14,10 @@
   const MOVE_MS = 50;
   const KEEP_MS = 10000; // parmak kıpırdamadan tutarken kilit düşmesin diye bu aralıkla konum yollanır
   const ANIM_MS = 90;
-  const UPLOAD_SIDE = 2400;
-  const UPLOAD_MAX = 3 * 1024 * 1024;
+  const UPLOAD_SIDE = 4000; // büyük resim saklanır, yapboz dünyası 2400'e ölçeklenir; parçalar resimden keskin kesilir
+  const UPLOAD_MAX = 6 * 1024 * 1024;
+  // Parça tuvallerinin toplam piksel bütçesi (bellek): dokunmatik cihazda daha az. Çözünürlük çarpanı buna göre seçilir.
+  const PIXEL_BUDGET = () => (matchMedia('(pointer: coarse)').matches ? 24e6 : 48e6);
 
   let list = [];        // oda yapbozlarının özetleri
   let cur = null;       // açık yapboz (sunucudaki p + held)
@@ -203,45 +205,77 @@
     return path;
   }
 
-  // Her parçayı bir kez kendi canvas'ına keser (sürüklerken yeniden kesim yok).
-  function cutPieces() {
-    const E = Y.edges(cur.cols, cur.rows, cur.seed);
+  // Parçalar dünya biriminin res katı çözünürlükte kesilir (res: resmin dünyaya oranı, bellek bütçesiyle sınırlı).
+  let res = 1;
+  let cutToken = 0;
+  const resFor = (img) => {
+    const full = Math.min(img.naturalWidth / cur.w, img.naturalHeight / cur.h);
+    const cap = Math.sqrt(PIXEL_BUDGET() / (cur.w * cur.h * 2.8));
+    return Math.max(0.5, Math.min(full, cap));
+  };
+
+  // Her parçayı bir kez kendi canvas'ına keser (sürüklerken yeniden kesim yok). Ana iş parçacığı donmasın diye
+  // parti parti keser; bitince parçalar bir kerede değişir. Bu arada yapboz değişirse ya da yeni kesim başlarsa vazgeçer.
+  function cutPieces(img, R) {
+    const token = ++cutToken;
+    const p = cur;
+    const E = Y.edges(p.cols, p.rows, p.seed);
     const { pw, ph } = size();
     const T = Math.ceil(Math.max(pw, ph) * 0.32);
-    const kx = image.naturalWidth / cur.w;
-    const ky = image.naturalHeight / cur.h;
-    pieces = [];
-    for (let i = 0; i < cur.cols * cur.rows; i++) {
+    const kx = img.naturalWidth / p.w;
+    const ky = img.naturalHeight / p.h;
+    const out = [];
+    const n = p.cols * p.rows;
+    const one = (i) => {
       const path = piecePath(i, E);
-      const h = Y.home(cur, i);
-      const bx = Math.floor((i % cur.cols) * pw) - T;
-      const by = Math.floor(Math.floor(i / cur.cols) * ph) - T;
+      const h = Y.home(p, i);
+      const bx = Math.floor((i % p.cols) * pw) - T;
+      const by = Math.floor(Math.floor(i / p.cols) * ph) - T;
       const cw = Math.ceil(pw) + 2 * T;
       const chh = Math.ceil(ph) + 2 * T;
       const cv = document.createElement('canvas');
-      cv.width = cw;
-      cv.height = chh;
+      cv.width = Math.ceil(cw * R);
+      cv.height = Math.ceil(chh * R);
       const c = cv.getContext('2d');
-      c.translate(-bx, -by);
+      c.imageSmoothingQuality = 'high';
+      c.setTransform(R, 0, 0, R, -bx * R, -by * R);
       c.save();
       c.clip(path);
-      c.drawImage(image, bx * kx, by * ky, cw * kx, chh * ky, bx, by, cw, chh);
-      c.restore();
-      // kabartma: üst-sol açık, alt-sağ koyu ince çizgi
-      c.lineWidth = Math.max(1, pw / 40);
+      c.drawImage(img, bx * kx, by * ky, cw * kx, chh * ky, bx, by, cw, chh);
+      // kabartma, yalnız parçanın içinde: üst-sol kenar açık, alt-sağ kenar koyu ince şerit
+      const lw = Math.max(1, Math.min(pw, ph) / 45);
+      c.lineWidth = lw;
       c.save();
-      c.translate(0.6, 0.6);
-      c.strokeStyle = 'rgba(0,0,0,.45)';
+      c.translate(lw / 2, lw / 2);
+      c.strokeStyle = 'rgba(255,255,255,.32)';
       c.stroke(path);
       c.restore();
       c.save();
-      c.translate(-0.6, -0.6);
-      c.strokeStyle = 'rgba(255,255,255,.35)';
+      c.translate(-lw / 2, -lw / 2);
+      c.strokeStyle = 'rgba(0,0,0,.38)';
       c.stroke(path);
       c.restore();
-      pieces.push({ cv, mips: mipsOf(cv), ox: bx - h.x, oy: by - h.y, path, hx: h.x, hy: h.y });
-    }
-    resort();
+      c.restore();
+      // dış kenarda çok ince koyu çizgi: açık zeminde parça sınırı belli olsun
+      c.lineWidth = Math.max(0.5, lw / 3);
+      c.strokeStyle = 'rgba(0,0,0,.28)';
+      c.stroke(path);
+      out.push({ cv, mips: mipsOf(cv), cw, ch: chh, ox: bx - h.x, oy: by - h.y, path, hx: h.x, hy: h.y });
+    };
+    return new Promise((resolve) => {
+      let i = 0;
+      const batch = () => {
+        if (token !== cutToken || cur !== p) return resolve(false);
+        const t0 = performance.now();
+        while (i < n && performance.now() - t0 < 12) one(i++);
+        if (i < n) return setTimeout(batch, 0);
+        pieces = out;
+        res = R;
+        resort();
+        resolve(true);
+      };
+      batch();
+    });
   }
 
   // Uzaklaştırınca tırtıklı görünmesin diye parçanın yarı, çeyrek ve sekizde bir boyutlu kopyaları
@@ -324,7 +358,7 @@
     ctx.lineWidth = 1.5 / view.scale;
     ctx.strokeRect(0, 0, cur.w, cur.h);
     if (pieces.length) {
-      const lvl = Math.max(0, Math.min(3, Math.floor(-Math.log2(view.scale * dpr))));
+      const lvl = Math.max(0, Math.min(3, Math.floor(Math.log2(res / (view.scale * dpr)))));
       ctx.imageSmoothingQuality = 'medium';
       for (const i of order) {
         const p = pieces[i];
@@ -336,9 +370,7 @@
           x += a.dx * k;
           y += a.dy * k;
         }
-        const m = p.mips[Math.min(lvl, p.mips.length - 1)];
-        if (m === p.cv) ctx.drawImage(p.cv, x, y);
-        else ctx.drawImage(m, x, y, p.cv.width, p.cv.height);
+        ctx.drawImage(p.mips[Math.min(lvl, p.mips.length - 1)], x, y, p.cw, p.ch);
       }
       // başkalarının tuttuğu gruplar: renkli çerçeve ve ad
       const groups = new Map();
@@ -515,7 +547,9 @@
     const wy = sy / view.scale + view.y;
     const b = Y.bounds(cur.w, cur.h);
     const min = Math.min(canvas.clientWidth / (b.x1 - b.x0), canvas.clientHeight / (b.y1 - b.y0)) * 0.6;
-    view.scale = Math.max(min, Math.min(4, view.scale * k));
+    // En fazla, resmin bir pikseli ekranda ~1,6 cihaz pikseline gelene kadar yakınlaşılır (daha ötesi bulanıklaşır).
+    const max = Math.max(1, (1.6 * res) / (window.devicePixelRatio || 1));
+    view.scale = Math.max(min, Math.min(max, view.scale * k));
     view.x = wx - sx / view.scale;
     view.y = wy - sy / view.scale;
   }
@@ -563,18 +597,36 @@
     }
     pieces = [];
     zTop = new Map();
-    const img = new Image();
-    img.decoding = 'async';
-    img.onload = () => {
+    res = 1;
+    // Önce saklanan resim (hazır sette 2400 px) ile hızlı açılır; hazır resmin yüksek çözünürlüklüsü varsa
+    // arkadan yüklenir ve parçalar onunla yeniden, daha keskin kesilir.
+    const art = ART.find((a) => `/art/yapboz/${a.file}` === puzzle.image);
+    const load = (src) => new Promise((resolve) => {
+      const im = new Image();
+      im.decoding = 'async';
+      im.onload = () => resolve(im);
+      im.onerror = () => resolve(null);
+      im.src = src;
+    });
+    (async () => {
+      const img = await load(puzzle.image);
       if (cur?.id !== puzzle.id) return;
+      if (!img) return toast('Resim yüklenemedi.');
       image = img;
       $('yapboz-preview-img').src = img.src;
-      cutPieces();
+      if (!(await cutPieces(img, resFor(img)))) return;
       fit();
       redraw();
-    };
-    img.onerror = () => toast('Resim yüklenemedi.');
-    img.src = puzzle.image;
+      if (!art?.hd) return;
+      const hd = await load(`/art/yapboz/${art.hd}`);
+      if (!hd || cur?.id !== puzzle.id) return;
+      const R = resFor(hd);
+      if (R <= res * 1.1) return;
+      if (await cutPieces(hd, R)) {
+        image = hd;
+        redraw();
+      }
+    })();
     fit();
     redraw();
   }
@@ -823,5 +875,5 @@
     if (cur) backToList();
   };
   // Test ve hata ayıklama için okuma kapısı
-  window.yapbozState = () => ({ cur, view: { ...view }, pieces: pieces.length, hitAt: (x, y) => (cur && pieces.length ? hit(toWorld({ clientX: x, clientY: y })) : -1) });
+  window.yapbozState = () => ({ cur, view: { ...view }, pieces: pieces.length, res, hitAt: (x, y) => (cur && pieces.length ? hit(toWorld({ clientX: x, clientY: y })) : -1) });
 })();
