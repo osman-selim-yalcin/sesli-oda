@@ -201,11 +201,17 @@ test('Yapboz sunucu: oluşturma listeye düşer, iki kişi açar, kilit, canlı 
   assert.deepEqual(await moved, { id: c.id, g: 1, x: -50, y: -60 });
   await quiet;
 
-  // 1'i 0'ın sağına neredeyse doğru bırak → birleşir
+  // 0'ı bilinen bir yere koy (rastgele saçılmada kenarda kalabilir), sonra 1'i sağına neredeyse doğru bırak → birleşir
   const p = pa;
   const d = Y.home(p, 1).x - Y.home(p, 0).x;
-  const dropped = until(b, 'yapboz:dropped');
-  a.emit('yapboz:drop', { id: c.id, g: 1, x: pa.x[0] + d + 2, y: pa.y[0] - 1 });
+  a.emit('yapboz:drop', { id: c.id, g: 1, x: -50, y: -60 });
+  await until(b, 'yapboz:dropped', (e) => e.from === 1);
+  assert.deepEqual(await ack(a, 'yapboz:grab', { id: c.id, g: 0 }), {});
+  a.emit('yapboz:drop', { id: c.id, g: 0, x: -120, y: 200 });
+  await until(b, 'yapboz:dropped', (e) => e.from === 0);
+  assert.deepEqual(await ack(a, 'yapboz:grab', { id: c.id, g: 1 }), {});
+  const dropped = until(b, 'yapboz:dropped', (e) => e.from === 1);
+  a.emit('yapboz:drop', { id: c.id, g: 1, x: -120 + d + 2, y: 200 - 1 });
   const ev = await dropped;
   assert.equal(ev.id, c.id);
   assert.equal(ev.pieces.length, 2);

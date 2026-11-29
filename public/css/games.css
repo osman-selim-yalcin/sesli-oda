@@ -2381,3 +2381,59 @@ button.radio-tool:hover:where(:not(:disabled)) { background: var(--surface-2); b
 .dorttas .xox-players { overflow: hidden; justify-content: safe center; }
 .dorttas, .dorttas .xox-play, .besharf { grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 480px) { .dorttas .xox-player-tag { display: none; } }
+
+/* ---------- Yapboz (public/yapboz.js) ---------- */
+.yapboz { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.yapboz #yapboz-lobby { display: flex; flex-direction: column; gap: 10px; }
+.yz-head-note { flex: 1; min-width: 0; }
+.yz-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.yz-empty { grid-column: 1 / -1; text-align: center; padding: 24px 0; }
+.yz-card { position: relative; display: flex; flex-direction: column; border: var(--border-w) solid var(--border); border-radius: var(--radius-m); background: var(--surface); overflow: hidden; }
+.yz-card.done { border-color: color-mix(in srgb, var(--live) 55%, var(--border)); }
+.yz-card-open { display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0; border: none; border-radius: 0; background: none; text-align: left; color: inherit; }
+.yz-card-open:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.yz-card-img { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; display: block; background: var(--border); }
+.yz-card-info { display: grid; gap: 4px; padding: 8px 10px 10px; }
+.yz-card-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yz-card-who { position: absolute; top: 6px; left: 6px; display: flex; gap: 2px; }
+.yz-card-who .avatar, .yz-who .avatar { width: 24px; height: 24px; font-size: 12px; box-shadow: 0 0 0 2px var(--surface); }
+.yz-card-del { position: absolute; top: 6px; right: 6px; background: color-mix(in srgb, var(--surface) 85%, transparent); }
+.yz-bar { height: 6px; border-radius: var(--radius-pill); background: var(--border); overflow: hidden; }
+.yz-bar i { display: block; height: 100%; width: 0; background: var(--live); border-radius: inherit; transition: width .3s var(--ease); }
+.yz-pct { color: var(--muted); font-variant-numeric: tabular-nums; }
+.yz-card.done .yz-pct { color: var(--live); font-weight: 600; }
+
+.yz-new { display: grid; gap: 10px; padding: 10px; border: var(--border-w) solid var(--border); border-radius: var(--radius-m); background: var(--surface); }
+.yz-presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+.yz-preset { display: grid; gap: 4px; padding: 4px; border: 2px solid transparent; border-radius: var(--radius-s); background: none; color: inherit; text-align: left; }
+.yz-preset img { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; border-radius: calc(var(--radius-s) - 2px); display: block; }
+.yz-preset span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yz-preset.active { border-color: var(--accent); background: var(--accent-soft); }
+.yz-new-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.yz-upload-prev { height: 44px; aspect-ratio: 3 / 2; object-fit: cover; border-radius: var(--radius-s); outline: 2px solid var(--accent); }
+.yz-name { flex: 1; min-width: 160px; }
+.yz-levels { display: flex; gap: 6px; flex: 1; flex-wrap: wrap; }
+.yz-levels button.active { background: var(--accent-soft); border-color: var(--accent); color: var(--text); }
+
+.yz-play { display: flex; flex-direction: column; gap: 8px; }
+.yz-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.yz-title { min-width: 0; max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yz-bar-top { flex: 1; min-width: 80px; }
+.yz-who { display: flex; gap: 2px; }
+.yz-stage { position: relative; border-radius: var(--radius-m); overflow: hidden; background: radial-gradient(120% 100% at 50% 0%, color-mix(in srgb, #fff 6%, #1d2230), #12151d); }
+.yz-canvas { display: block; width: 100%; height: clamp(340px, calc(100dvh - 250px), 1100px); touch-action: none; cursor: grab; }
+.yz-canvas:active { cursor: grabbing; }
+.yz-tools { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.yz-tools button { background: color-mix(in srgb, #10131a 70%, transparent); color: #fff; border-color: rgba(255, 255, 255, .25); }
+.yz-tools button.active { background: var(--accent); border-color: var(--accent); }
+.yz-preview { position: absolute; left: 8px; bottom: 8px; width: min(38%, 320px); border-radius: var(--radius-s); overflow: hidden; box-shadow: 0 8px 24px rgba(0, 0, 0, .5); pointer-events: none; }
+.yz-preview img { display: block; width: 100%; }
+.yz-done { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-radius: var(--radius-pill); background: color-mix(in srgb, var(--live) 85%, #000); color: #fff; box-shadow: 0 6px 18px rgba(0, 0, 0, .4); }
+.yz-done button { color: #fff; border-color: rgba(255, 255, 255, .5); }
+.yz-credit { margin: 0; }
+.yz-credit a { color: inherit; }
+@media (max-width: 640px) {
+  .yz-canvas { height: clamp(320px, calc(100dvh - 230px), 900px); }
+  .yz-title { max-width: 55%; }
+  .yz-list { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+}
