@@ -735,7 +735,7 @@ button.person:active:not(:disabled) { transform: none; }
   overflow: hidden;
 }
 .panel-tabs { flex-shrink: 0; margin: 0; padding: 0 var(--space-2); gap: 0; }
-.panel-tabs .tab { flex: 1; min-height: 48px; gap: 6px; padding: 0 var(--space-2); }
+.panel-tabs .tab { flex: 1 1 auto; min-width: 0; min-height: 48px; gap: 5px; padding: 0 6px; white-space: nowrap; }
 .panel-tabs .tab .ic { width: 16px; height: 16px; }
 .panel-tabs .tab .count { margin-left: 2px; }
 .unread-dot { display: none; width: 7px; height: 7px; border-radius: var(--radius-round); background: var(--accent); flex-shrink: 0; }
@@ -803,10 +803,9 @@ button.send .ic { width: 18px; height: 18px; margin-left: -2px; }
 .video-progress { display: flex; align-items: center; gap: var(--space-2); }
 .video-progress progress { flex: 1; min-width: 0; height: 6px; accent-color: var(--accent, currentColor); }
 .video-progress .caption { flex-shrink: 0; font-variant-numeric: tabular-nums; }
-.video-library { margin: 0 0 var(--space-3); }
-.video-library > summary { cursor: pointer; padding: var(--space-1) 0; font-size: var(--text-s, 0.875rem); color: var(--text-2, inherit); }
-.video-library > .queue { margin: var(--space-2) 0; }
-.video-library > .caption { margin: 0; }
+.queue-upload { margin: calc(-1 * var(--space-1)) 0 var(--space-3); }
+.videos-note { margin: 0 0 var(--space-3); }
+#videos-view .video-upload { margin: 0 0 var(--space-2); }
 .search-box { margin-bottom: var(--space-4); padding-bottom: var(--space-3); border-bottom: var(--border-w) solid var(--border); }
 .search-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-2); }
 .history-actions { display: grid; justify-items: start; gap: 6px; margin-bottom: var(--space-3); }
@@ -1309,7 +1308,7 @@ dialog.merge-dialog[open] { display: grid; gap: var(--space-3); }
 .room .layout > :nth-child(2) { animation-delay: .2s; }
 
 /* Sekme ve sayfa değişimleri */
-#queue-view, #history-view, #games, #game-tier, #game-timing, #tier-home, #tier-edit { animation: rise-sm .3s ease-out; }
+#queue-view, #history-view, #videos-view, #games, #game-tier, #game-timing, #tier-home, #tier-edit { animation: rise-sm .3s ease-out; }
 
 /* Yeni gelenler: kişiler, sohbet mesajları */
 .people-list li { animation: rise-sm .3s ease-out; }

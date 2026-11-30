@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sesli Oda</title>
   <!-- Dil: İngilizce seçiliyse sözlüğü sayfa çizilmeden yükler (public/i18n.js) -->
-  <script src="/i18n.js?v=video3"></script>
+  <script src="/i18n.js?v=video4"></script>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <meta name="theme-color" content="#0E0F13">
   <!-- Tema: varsayılan tema baştan bağlıdır (ilk boyama temalı); Theme.apply (theme.js) bu bağlantıyı değiştirir. -->
   <link id="theme-css" rel="stylesheet" href="/themes/gece.css" data-theme="gece">
   <link rel="stylesheet" href="/css/base.css">
-  <link rel="stylesheet" href="/css/shell.css?v=174">
+  <link rel="stylesheet" href="/css/shell.css?v=175">
   <link rel="stylesheet" href="/css/games.css?v=yapboz3">
   <link rel="preload" href="/vendor/fonts/nunito/Nunito-wght.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/vendor/fonts/geist/Geist-wght.woff2" as="font" type="font/woff2" crossorigin>
@@ -1540,6 +1540,7 @@
           <button id="panel-chat" class="tab active" role="tab"><svg class="ic"><use href="#i-message"></use></svg>Sohbet<span class="unread-dot" aria-hidden="true"></span></button>
           <button id="tab-queue" class="tab" role="tab"><svg class="ic"><use href="#i-list"></use></svg>Sıra <span id="queue-count" class="count"></span></button>
           <button id="tab-history" class="tab" role="tab"><svg class="ic"><use href="#i-history"></use></svg>Geçmiş <span id="history-count" class="count"></span></button>
+          <button id="tab-videos" class="tab" role="tab"><svg class="ic"><use href="#i-upload"></use></svg>Videolar <span id="videos-count" class="count"></span></button>
         </div>
 
         <div class="chat">
@@ -1567,20 +1568,7 @@
               <input id="yt-url" placeholder="Şarkı ara ya da YouTube linki yapıştır…" autocomplete="off" aria-label="Şarkı ara ya da link yapıştır">
               <button type="submit" class="btn btn-primary">Ara / Ekle</button>
             </form>
-            <div id="video-upload" class="video-upload" hidden>
-              <button id="video-upload-btn" type="button" class="btn btn-sm"><svg class="ic"><use href="#i-upload"></use></svg>Bilgisayardan video yükle</button>
-              <input id="video-file" type="file" accept="video/mp4,video/webm,video/quicktime,video/x-matroska,.mp4,.m4v,.mov,.webm,.mkv" hidden>
-              <div id="video-progress" class="video-progress" hidden>
-                <progress id="video-progress-bar" max="1" value="0"></progress>
-                <span id="video-progress-text" class="caption"></span>
-                <button id="video-cancel" type="button" class="btn btn-sm">İptal</button>
-              </div>
-            </div>
-            <details id="video-library" class="video-library" hidden>
-              <summary>Bu odaya yüklenen videolar <span id="video-library-count" class="count"></span></summary>
-              <ol id="video-library-list" class="queue"></ol>
-              <p class="caption">Yüklenen videolar 3 gün sonra silinir; çalarken ya da sıradayken silinmez.</p>
-            </details>
+            <button id="queue-upload" type="button" class="btn btn-sm queue-upload" hidden><svg class="ic"><use href="#i-upload"></use></svg>Bilgisayardan video yükle</button>
             <div id="search-box" class="search-box" hidden>
               <div class="search-head">
                 <span id="search-label" class="muted small"></span>
@@ -1599,6 +1587,21 @@
             </div>
             <ol id="history" class="queue"></ol>
             <div id="history-empty" class="empty"><svg class="ic"><use href="#i-history"></use></svg><p class="empty-title">Henüz çalan şarkı yok</p><p>Çalan her şarkı buraya düşer; yeniden sıraya ekleyebilirsin.</p></div>
+          </div>
+
+          <div id="videos-view" hidden>
+            <div id="video-upload" class="video-upload" hidden>
+              <button id="video-upload-btn" type="button" class="btn btn-sm"><svg class="ic"><use href="#i-upload"></use></svg>Bilgisayardan video yükle</button>
+              <input id="video-file" type="file" accept="video/mp4,video/webm,video/quicktime,video/x-matroska,.mp4,.m4v,.mov,.webm,.mkv" hidden>
+              <div id="video-progress" class="video-progress" hidden>
+                <progress id="video-progress-bar" max="1" value="0"></progress>
+                <span id="video-progress-text" class="caption"></span>
+                <button id="video-cancel" type="button" class="btn btn-sm">İptal</button>
+              </div>
+            </div>
+            <p class="caption videos-note">Yüklenen videolar burada durur; 3 gün sonra silinir (çalarken ya da sıradayken silinmez).</p>
+            <ol id="video-library-list" class="queue"></ol>
+            <div id="videos-empty" class="empty"><svg class="ic"><use href="#i-upload"></use></svg><p class="empty-title">Henüz video yüklenmedi</p><p>Bilgisayarından yüklediğin videolar burada listelenir; sonradan yeniden açabilirsin.</p></div>
           </div>
         </div>
       </aside>
@@ -1726,7 +1729,7 @@
   <script src="/theme.js?v=kis10"></script>
   <script src="/dev.js"></script>
   <script src="/sfx.js"></script>
-  <script src="/app.js?v=video3"></script>
+  <script src="/app.js?v=video4"></script>
   <script src="/hedef.js?v=i18n"></script>
   <script src="/takimada-kurallar.js?v=3d"></script>
   <script src="/yedikapi-kurallar.js?v=3d"></script>
