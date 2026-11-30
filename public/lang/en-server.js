@@ -377,4 +377,18 @@ I18N.add({
   "{0} Beş Harf (EN) #{1} kelimesini bulamadı (X/{2}): {3}": "{0} missed Five Letters (EN) #{1} (X/{2}): {3}",
   "Geçersiz sonuç.": "Invalid result.",
   "Odada değilsin.": "You are not in a room.",
+
+  // ---- Video dosyası yükleme ----
+  "Sunucuda video yükleme açık değil.": "Video upload is not enabled on the server.",
+  "Önceki yüklemen hâlâ sürüyor.": "Your previous upload is still running.",
+  "Sunucuda yer kalmadı; biraz sonra tekrar dene.": "The server is out of space; try again later.",
+  "Dosya okunamadı.": "The file could not be read.",
+  "Yükleme bulunamadı.": "Upload not found.",
+  "Dosyanın bir kısmı eksik geldi, tekrar dene.": "Part of the file did not arrive, try again.",
+  "Dosya kaydedilemedi.": "The file could not be saved.",
+  "Bu dosya bir video gibi görünmüyor.": "This file does not look like a video.",
+  "Susturuldun; susturman kalkana kadar video yükleyemezsin.": "You are muted; you cannot upload videos until it is lifted.",
+  "Odadan çıktın; video eklenmedi.": "You left the room; the video was not added.",
+  "Bu video dosyası artık sunucuda yok (yüklenen videolar 24 saat sonra silinir).": "This video file is no longer on the server (uploaded videos are deleted after 24 hours).",
+  "Dosya çok büyük; en fazla {0} GB.": "The file is too large; the limit is {0} GB.",
 });

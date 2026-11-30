@@ -58,6 +58,13 @@ services:
       TURN_URL: ${TURN_URL:-}
       TURN_USERNAME: ${TURN_USERNAME:-}
       TURN_CREDENTIAL: ${TURN_CREDENTIAL:-}
+      # Yüklenen videolar (videos.js). Klasör yoksa ya da yazılamıyorsa yükleme kapalı kalır, düğme görünmez.
+      VIDEO_DIR: /videos
+      VIDEO_TOTAL_GB: ${VIDEO_TOTAL_GB:-10}
+    # Kök dosya sistemi salt okunur; videolar için yalnız bu klasör yazılabilir. Sunucuda bir kez:
+    #   sudo install -d -o 1000 -g 1000 -m 750 /srv/sesli-oda/videos
+    volumes:
+      - /srv/sesli-oda/videos:/videos
     # ports: yok. Uygulamaya yalnız tunnel konteyneri bu ağ üzerinden (app:3030) ulaşır.
 
   tunnel:

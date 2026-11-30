@@ -201,7 +201,6 @@ I18N.add({
   "Susturmayı kaldır": "Unmute",
   "{0} kişisini sustur": "Mute {0}",
   "susturmayı kaldır": "unmute",
-  "Sunucuya ulaşılamadı.": "Could not reach the server.",
   "Bağlanıyor…": "Connecting…",
   "Yeniden bağlanıyor…": "Reconnecting…",
   "Bağlantı koptu…": "Connection lost…",
@@ -925,4 +924,19 @@ I18N.add({
   // ---- Diğer ----
   "Geçersiz ikon adı: {0}": "Invalid icon name: {0}",
   "Profil resmi": "Profile picture",
+
+  // ---- Video dosyası yükleme ----
+  "Bilgisayardan video yükle": "Upload a video from your computer",
+  "İptal": "Cancel",
+  "Yukarıya bir YouTube ya da X linki yapıştır ya da bilgisayarından video yükle.": "Paste a YouTube or X link above, or upload a video from your computer.",
+  "Dosya hazırlanıyor…": "Preparing the file…",
+  "Sıraya ekleniyor…": "Adding to the queue…",
+  "%{0} · {1} dk kaldı": "{0}% · {1} min left",
+  "%{0} · {1} sn kaldı": "{0}% · {1} s left",
+  "Dosya çok büyük; en fazla {0}.": "The file is too large; the limit is {0}.",
+  "Bu dosya türü desteklenmiyor (mp4, mov, webm, mkv).": "This file type is not supported (mp4, mov, webm, mkv).",
+  "Bu video tarayıcıda açılamadı; mp4 (H.264) ya da webm dene.": "The browser could not open this video; try mp4 (H.264) or webm.",
+  "Yükleme yarıda kesildi.": "The upload was interrupted.",
+  "Yükleme iptal edildi.": "The upload was cancelled.",
+  "Bu video sende oynatılamadı.": "This video could not be played on your device.",
 });

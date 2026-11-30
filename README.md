@@ -18,6 +18,8 @@ iki oda birleşince 20 kişi (her odadan 10). Site yöneticisi bu sayıya girmez
   başka bir uygulama kullanıyor) not nedenini söyler; "Tekrar dene" ile ya da cihaz geri gelince mikrofon odadan
   çıkmadan yeniden bağlanır.
 - Herkeste aynı anda oynayan YouTube; site içi arama ve oynatma geçmişi
+- Bilgisayardan video yükleme: dosya (mp4, mov, webm, mkv; en çok 2 GB) sunucuya yüklenir, sıraya eklenir ve
+  herkeste aynı anda oynar. Yüklenen videolar 24 saat sonra silinir (çalarken ya da sıradayken silinmez).
 - Yazılı sohbet, emoji seçici
 - Ses efektleri; herkes kendi efektini de yükleyebilir
 - Ekran paylaşımı (Chrome/Edge'de sekme sesiyle birlikte)
@@ -66,6 +68,7 @@ Derleme adımı yok; `public/` içindeki dosyalar olduğu gibi sunulur.
 | `rooms.js` | Oda kayıtları, oda istekleri, şifreli odaların üyeleri, tema listesi (`THEMES`) |
 | `merge.js` | Oda birleştirme (yalnız hafızada) |
 | `games/` | Daktilo, hedef sayı, gizli kural, mantık tablosu oyunlarının sunucu tarafı |
+| `videos.js` | Yüklenen video dosyaları: parça parça yükleme, oynatma (aralık istekleri), 24 saatlik silme, disk bütçesi |
 | `store.js` | Supabase'e kalıcı kayıt (geçmiş, efektler, tier listler, skor tabloları) |
 | `accounts.js` | Hesaplar, oturumlar, profil resimleri, site yöneticileri (`ADMINS`) |
 | `clientip.js` | Ziyaretçinin gerçek adresi (deneme sınırları için; `CLIENT_IP_HEADER`) |
@@ -469,6 +472,8 @@ bilgisayarda `.env`'de durur; anahtarlar koda yazılmaz. Sunucudaki konteynerde 
 | `SUPABASE_URL`, `SUPABASE_SECRET_KEY` | Hesaplar, önceden çalanlar, özel efektler ve tier listler Supabase'de kalıcı tutulur (`accounts`, `sessions`, `room_state`, `rooms`, `room_requests`, `room_members` tabloları ve özel `media` bölmesi). Şifrelerin sadece scrypt özeti, oturum anahtarlarının sadece SHA-256 özeti saklanır. Yoksa sadece hafızada durur, sunucu uyuyunca silinir. Bilgisayarda `.env` dosyasına yazılır (git'e girmez). Bilgisayarda `npm start` ile açılan sunucu canlı siteyle aynı kayıtları kullanır (test sunucusu kullanmaz): ikisi aynı anda açıkken aynı odada değişiklik yapılırsa son yazan kazanır, ve her sunucu kayıtları sadece açılırken okur. |
 | `CLIENT_IP_HEADER` | Ziyaretçi adresinin okunacağı başlık; tünel arkasında `cf-connecting-ip`. Ayarlı değilse `X-Forwarded-For`'un son değeri (Render). Yalnız uygulamaya o başlığı yazan vekil dışında ulaşılamıyorsa ayarlanır. |
 | `TUNNEL_TOKEN` | Yalnız sunucuda, `tunnel` konteyneri için (Cloudflare Tunnel anahtarı); uygulama konteynerine verilmez. |
+| `VIDEO_DIR` | Yüklenen videoların klasörü (varsayılan `data/videos`; sunucuda `/videos`, compose bağlar). Yazılamıyorsa video yükleme kapalıdır. |
+| `VIDEO_TOTAL_GB`, `VIDEO_MAX_MB`, `VIDEO_TTL_HOURS` | Video klasörünün toplam sınırı (varsayılan 10 GB; dolunca en eski, kimsenin izlemediği videolar silinir), tek dosya sınırı (2048 MB), saklama süresi (24 saat). |
 | `PORT` | Sunucu portu (varsayılan 3030; Render kendisi verir, konteynerde 3030). |
 
 ## İnternet kullanımı
@@ -479,6 +484,9 @@ bilgisayarda `.env`'de durur; anahtarlar koda yazılmaz. Sunucudaki konteynerde 
   kalabalık odada kişi başı düşer (10 kişide ~670 kbps, 20 kişide ~315 kbps).
 - Müzik/video: Herkes YouTube'dan kendi cihazında oynatır; uygulama sadece "oynat / durdur / şu saniye"
   komutlarını iletir. Asıl veri tüketimi YouTube videosunun kendisidir.
+- Yüklenen video: yükleyen dosyayı bir kez sunucuya gönderir, sonra her izleyici dosyayı sunucudan kendisi
+  indirir (1 GB'lık film, 5 kişide sunucudan ~5 GB çıkış). Dosya 8 MB'lık parçalar halinde gider, çünkü
+  Cloudflare tek istekte 100 MB'tan fazlasını almaz.
 
 ## Lisanslar
 
