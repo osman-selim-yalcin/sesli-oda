@@ -162,6 +162,10 @@
   let anim = new Map();  // parça -> { dx, dy, t0 } kayma animasyonu
   let drag = null;       // { g, offX, offY, startX, startY, ok, lastSent }
   let pan = null;        // { x, y } ekran
+  // Yanıtı gelmemiş bırakmalarım (grup -> zaman aşımı). Yanıt gelmeden yeni parça tutulmaz: sunucu bırakmayı ve
+  // yapışmayı işlemeden gelen tutma, eski grup kimliğiyle reddedilir ya da yanıt yeni sürüklemeyi bozar.
+  const dropping = new Map();
+  let waiting = null;    // bırakma yanıtını bekleyen basış { pointerId, clientX, clientY, shiftKey, nowX, nowY }
   const pointers = new Map();
   let pinch = null;
   let dirty = true;
@@ -436,14 +440,23 @@
       // iki parmak: sürüklemeyi bırak, yakınlaştırmaya geç
       if (drag) endDrag(true);
       pan = null;
+      waiting = null;
       const [a, b] = [...pointers.values()];
       pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), scale: view.scale, mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
       return;
     }
+    press(e);
+  }
+
+  function press(e) {
     const w = toWorld(e);
     const i = cur.done ? -1 : hit(w);
     if (i < 0) {
       pan = { x: e.clientX, y: e.clientY };
+      return;
+    }
+    if (dropping.size) {
+      waiting = { pointerId: e.pointerId, clientX: e.clientX, clientY: e.clientY, shiftKey: e.shiftKey, nowX: e.clientX, nowY: e.clientY };
       return;
     }
     let g = cur.g[i];
@@ -494,6 +507,10 @@
   function onMove(e) {
     if (!pointers.has(e.pointerId)) return;
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (waiting?.pointerId === e.pointerId) {
+      waiting.nowX = e.clientX;
+      waiting.nowY = e.clientY;
+    }
     if (pinch && pointers.size === 2) {
       const [a, b] = [...pointers.values()];
       const d = Math.hypot(a.x - b.x, a.y - b.y);
@@ -529,11 +546,32 @@
     if (d) clearInterval(d.keep);
     if (!d || !cur || cur.id !== d.id) return;
     const a = anchorOf(d.g);
+    clearTimeout(dropping.get(d.g));
+    dropping.set(d.g, setTimeout(() => settle(d.g), 3000));
     socket.emit('yapboz:drop', { id: cur.id, g: d.g, x: cur.x[a], y: cur.y[a] });
+  }
+
+  // Bırakmanın yanıtı geldi (ya da zaman aşımı): bekleyen basış varsa şimdi tutulur.
+  function settle(g) {
+    clearTimeout(dropping.get(g));
+    dropping.delete(g);
+    if (dropping.size || !waiting) return;
+    const w = waiting;
+    waiting = null;
+    if (!cur || drag || !pointers.has(w.pointerId) || pointers.size !== 1) return;
+    press(w); // basılan noktadaki parça tutulur, sonra imlecin şimdiki yerine gelir
+    if (drag) onMove({ pointerId: w.pointerId, clientX: w.nowX, clientY: w.nowY });
+  }
+
+  function clearDropping() {
+    for (const t of dropping.values()) clearTimeout(t);
+    dropping.clear();
+    waiting = null;
   }
 
   function onUp(e) {
     pointers.delete(e.pointerId);
+    if (waiting?.pointerId === e.pointerId) waiting = null;
     if (pointers.size < 2) pinch = null;
     if (drag && pointers.size === 0) endDrag();
     if (pointers.size === 0) pan = null;
@@ -585,6 +623,7 @@
     cur = puzzle;
     wantOpen = puzzle.id;
     drag = null;
+    clearDropping();
     anim.clear();
     $('yapboz-lobby').hidden = true;
     $('yapboz-play').hidden = false;
@@ -689,6 +728,7 @@
     cur = null;
     wantOpen = null;
     drag = null;
+    clearDropping();
     pieces = [];
     image = null;
     $('yapboz-play').hidden = true;
@@ -728,10 +768,10 @@
     redraw();
   });
 
-  socket.on('yapboz:dropped', ({ id, from, pieces: list_, progress, done }) => {
+  socket.on('yapboz:dropped', ({ id, from, pieces: list_, progress, done, fix }) => {
     if (cur?.id !== id) return;
-    // Sürüklediğim grup için gelen bu olay bir düzeltmedir (kilidim düşmüş): sürükleme biter, grup sunucudaki yerine döner.
-    if (drag && drag.g === from) {
+    // Sürüklediğim grup için gelen düzeltme (kilidim düşmüş): sürükleme biter, grup sunucudaki yerine döner.
+    if (fix && drag && drag.g === from) {
       clearInterval(drag.keep);
       drag = null;
       pointers.clear();
@@ -759,6 +799,7 @@
     if (done && !wasDone) fit();
     schedule();
     void progress;
+    if (dropping.has(from)) settle(from);
   });
 
   // Başkası tek parça modunda bir parçayı grubundan kopardı: grup kimlikleri yenilenir (konumlar aynı).

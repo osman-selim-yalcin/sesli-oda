@@ -255,21 +255,23 @@ test('Yapboz sunucu: oluşturma listeye düşer, iki kişi açar, kilit, canlı 
   assert.deepEqual(await moved, { id: c.id, g: 1, x: -50, y: -60 });
   await quiet;
 
-  // 0'ı bilinen bir yere koy (rastgele saçılmada kenarda kalabilir), sonra 1'i sağına neredeyse doğru bırak → birleşir
+  // 0'ı bilinen bir yere koy, sonra 1'i sağına neredeyse doğru bırak → birleşir. Bırakma yerleri çerçevenin içinde:
+  // saçılmada orada parça yoktur, tesadüfi yapışma olmaz.
   const p = pa;
   const d = Y.home(p, 1).x - Y.home(p, 0).x;
-  a.emit('yapboz:drop', { id: c.id, g: 1, x: -50, y: -60 });
-  await until(b, 'yapboz:dropped', (e) => e.from === 1);
+  const [cx, cy] = [Math.round(p.w / 2), Math.round(p.h / 2)];
+  a.emit('yapboz:drop', { id: c.id, g: 1, x: 5, y: 5 });
+  const plain = await until(b, 'yapboz:dropped', (e) => e.from === 1);
+  assert.equal(plain.fix, undefined, 'olağan bırakma düzeltme değil');
   assert.deepEqual(await ack(a, 'yapboz:grab', { id: c.id, g: 0 }), {});
-  a.emit('yapboz:drop', { id: c.id, g: 0, x: -120, y: 200 });
+  a.emit('yapboz:drop', { id: c.id, g: 0, x: cx, y: cy });
   await until(b, 'yapboz:dropped', (e) => e.from === 0);
   assert.deepEqual(await ack(a, 'yapboz:grab', { id: c.id, g: 1 }), {});
   const dropped = until(b, 'yapboz:dropped', (e) => e.from === 1);
-  a.emit('yapboz:drop', { id: c.id, g: 1, x: -120 + d + 2, y: 200 - 1 });
+  a.emit('yapboz:drop', { id: c.id, g: 1, x: cx + d + 2, y: cy - 1 });
   const ev = await dropped;
   assert.equal(ev.id, c.id);
-  // en az 0 ve 1 birleşir (rastgele saçılmış başka bir komşu da tesadüfen yapışabilir)
-  assert.ok(ev.pieces.length >= 2, JSON.stringify(ev));
+  assert.equal(ev.pieces.length, 2, JSON.stringify(ev));
   assert.ok(ev.pieces.every(([, , , g]) => g === ev.pieces[0][3]));
   assert.ok(ev.pieces.some((q) => q[0] === 0) && ev.pieces.some((q) => q[0] === 1));
   const [i0, i1] = [ev.pieces.find((q) => q[0] === 0), ev.pieces.find((q) => q[0] === 1)];
@@ -330,8 +332,11 @@ test('Yapboz sunucu: en fazla 10 yapboz, silme, bozuk girdiler yok sayılır', a
   a.emit('yapboz:delete', null);
   await sleep(200);
   const after_ = (await ack(a, 'yapboz:open', { id })).puzzle;
-  assert.equal(after_.x[0], before.x[0]);
-  assert.equal(after_.y[0], before.y[0]);
+  // Saçılmada 0 tesadüfen bir parçanın yanına hizalı düşmüşse bırakmada yapışıp kayabilir; yapışmadıysa yeri aynı.
+  if (after_.g.filter((v) => v === after_.g[0]).length === 1) {
+    assert.equal(after_.x[0], before.x[0]);
+    assert.equal(after_.y[0], before.y[0]);
+  }
 });
 
 test('Yapboz sunucu: yüklenen resim adresinden sunulur, uydurma adres 404', async () => {
@@ -431,12 +436,14 @@ test('Yapboz sunucu: kilit zaman aşımında tutana doğru konum gönderilir, ki
   const ev = await fix; // 300 ms hareketsizlik
   const p5 = ev.pieces.find((q) => q[0] === 5);
   assert.deepEqual([p5[1], p5[2]], [puzzle.x[5], puzzle.y[5]], 'sunucudaki yer');
+  assert.equal(ev.fix, true, 'düzeltme işaretli (istemci sürüklemeyi yalnız bunda bırakır)');
   // kilit yokken gelen bırakma: tutmayana düzeltme döner, sunucu konumu değişmez
   const fix2 = until(a, 'yapboz:dropped', (e) => e.from === 5);
   a.emit('yapboz:drop', { id, g: 5, x: 10, y: 10 });
   const ev2 = await fix2;
   const q5 = ev2.pieces.find((q) => q[0] === 5);
   assert.deepEqual([q5[1], q5[2]], [puzzle.x[5], puzzle.y[5]]);
+  assert.equal(ev2.fix, true);
 });
 
 test('Yapboz kalıcılık: resim depoya yüklenemezse yapboz açılmaz', async () => {
@@ -463,12 +470,13 @@ test('Yapboz sunucu: tek parça tutma gruptan koparır, ötekilere bölünme gid
   const p = (await ack(a, 'yapboz:open', { id: c.id })).puzzle;
   await ack(b, 'yapboz:open', { id: c.id });
   const d = Y.home(p, 1).x - Y.home(p, 0).x;
+  const [cx, cy] = [Math.round(p.w / 2), Math.round(p.h / 2)]; // çerçeve içi: saçılmada orada parça yok
   assert.deepEqual(await ack(a, 'yapboz:grab', { id: c.id, g: 0 }), {});
-  a.emit('yapboz:drop', { id: c.id, g: 0, x: -120, y: 200 });
+  a.emit('yapboz:drop', { id: c.id, g: 0, x: cx, y: cy });
   await until(b, 'yapboz:dropped', (e) => e.from === 0);
   assert.deepEqual(await ack(a, 'yapboz:grab', { id: c.id, g: 1 }), {});
   const joinedEv = until(b, 'yapboz:dropped', (e) => e.from === 1);
-  a.emit('yapboz:drop', { id: c.id, g: 1, x: -120 + d, y: 200 });
+  a.emit('yapboz:drop', { id: c.id, g: 1, x: cx + d, y: cy });
   const ev = await joinedEv;
   const g = ev.pieces[0][3];
   assert.ok(ev.pieces.some((q) => q[0] === 1) && ev.pieces.some((q) => q[0] === 0));

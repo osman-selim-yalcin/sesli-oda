@@ -88,7 +88,7 @@ function create({ io, getRoom, postSystem, store, IMAGE_TYPES = {}, IMAGE_MAX_BY
 
   // Grubun sunucudaki yeri (yapboz:dropped biçiminde): kilidi düşen ya da kilitsiz hareket eden istemci düzelir.
   function correction(p, g) {
-    return { id: p.id, from: g, pieces: Y.members(p, g).map((i) => [i, p.x[i], p.y[i], g]), progress: Y.progress(p), done: p.done };
+    return { id: p.id, from: g, pieces: Y.members(p, g).map((i) => [i, p.x[i], p.y[i], g]), progress: Y.progress(p), done: p.done, fix: true };
   }
 
   function release(code, id, g) {
