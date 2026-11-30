@@ -678,9 +678,8 @@
     const artName = isArtName(cur.name);
     $('yapboz-title').textContent = cur.name;
     $('yapboz-title').translate = artName;
-    const pct = Y.progress(cur);
-    $('yapboz-progress').textContent = cur.done ? 'Tamamlandı!' : `%${pct}`;
-    $('yapboz-progress-bar').style.width = `${pct}%`;
+    // Çözerken ilerleme gösterilmez: yüzde, yanlış birleşmeleri deneye deneye ayıklamayı ele verirdi.
+    $('yapboz-progress').textContent = cur.done ? 'Tamamlandı!' : '';
     $('yapboz-reset').hidden = !cur.done;
     // sağ alt: çözenler ve sayısı
     const solvers = s?.solvers?.length ? s.solvers : [myName];
