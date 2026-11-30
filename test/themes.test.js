@@ -164,7 +164,7 @@ test('Kış Odası: kayıt, koyu tema, Lucide ikonları; kar yağışı içeriğ
   assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{\s*body::before,\s*body::after \{ animation: none; \}/);
   // Kış süsleri: sarkıtlar, boyalı çizimler ve kartopu sahnesi yalnız themes/kis/ altından, hepsi sunulur;
   // sarkıtlar yalnız üst çubuğun altında (sohbette yok)
-  assert.match(css, /\.room-topbar \.topbar-inner::after \{[^}]*url\('kis\/sarkit\.svg'\)/);
+  assert.match(css, /\.room-topbar \.topbar-inner::after \{[^}]*url\('kis\/sarkit-2\.svg'\)/);
   assert.ok(!/\.chat-list[^{]*\{[^}]*sarkit/.test(css), 'sohbette sarkıt olmamalı');
   const files = [...css.matchAll(/url\((?!"data:|%23)'?([^')]+)'?\)/g)].map((m) => m[1]);
   assert.ok(files.length > 0);

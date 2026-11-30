@@ -154,7 +154,7 @@ body::after {
 /* Kış süsleri. Boyalı çizimler (kardan adam, bulut, kar taneleri), buz sarkıtları ve kartopu sahnesi themes/kis/
    altındadır; kar yığınları bu dosyada gömülü SVG'dir. Dosyalar yalnız tema seçilince iner. Hepsi zemin resmi ya da
    tıklamayı tutmayan sahte öğedir, yerleşimi değiştirmez.
-   - Buz sarkıtları (themes/kis/sarkit.svg, üretici test/tools/kis-scene.js): üst çubuğun altından sarkar.
+   - Buz sarkıtları (themes/kis/sarkit-2.svg, üretici test/tools/kis-scene.js): üst çubuğun altından sarkar.
    - Kar yığını: çalan şarkı ve odadakiler panellerinin, hızlı emoji satırının üstünde birikir.
    - Boş oynatıcı: kartopu sahnesi (aşağıda). */
 
@@ -179,10 +179,10 @@ body::after {
   position: absolute;
   left: 26px;
   right: 26px;
-  top: calc(100% - 3px); /* kar yastığı çubuğun alt kenarına yapışık: arada boşluk kalmaz */
-  height: 48px;
+  top: calc(100% - 2px); /* kar şeridi çubuğun alt kenarına yapışık: arada boşluk kalmaz */
+  height: 44px;
   pointer-events: none;
-  background: url('kis/sarkit.svg') left top / 208px 48px repeat-x;
+  background: url('kis/sarkit-2.svg') left top / 600px 44px repeat-x;
   mask-image: linear-gradient(to right, transparent, #000 18px, #000 calc(100% - 18px), transparent);
 }
 /* Boş oynatıcı: karlı tepelerde iki chibi çocuk boyalı kardan adamın üstünden birbirine kartopu atar, üstte bulutlar
