@@ -6,7 +6,7 @@
 // Çıktı:
 //   public/themes/kis/kartopu.svg         canlı sahne (CSS animasyonu SVG'nin içinde; zemin resmi olarak da oynar)
 //   public/themes/kis/kartopu-durgun.svg  aynı sahne hareketsiz (hareketi azalt ayarı)
-//   public/themes/kis/sarkit.svg          buz sarkıtları şeridi (yatayda kendini tekrarlar; üst çubuk ve sohbet sekmeleri)
+//   public/themes/kis/sarkit-2.svg          buz sarkıtları şeridi (yatayda kendini tekrarlar; üst çubuk ve sohbet sekmeleri)
 //   public/themes/kis/bere-1.svg, bere-2.svg    odadakilerin avatarına örgü bere (iki renk takımı)
 //   public/themes/kis/hirka-1.svg, hirka-2.svg  avatarın altına V yakalı düğmeli hırka (iki renk takımı)
 // Zemin (karlı tepeler), boyalı kardan adam ve bulutlar kis.css'te ayrı katmandır; bu sahne şeffaf zeminlidir.
@@ -182,87 +182,72 @@ ${still ? '' : b1.el + b2.el}
 // lekeleri, ucu damla gibi yuvarlak. Şerit SW genişliğinde kendini tekrarlar (dalgalar SW'yi tam böler, sarkıtlar
 // kenara taşmaz). Rastgelelik sabit tohumlu: her üretimde aynı çıktı.
 function icicles() {
-  const SW = 520;
-  const SH = 120;
-  const CAP = 28; // kar yastığının alt kenarının ortalama yüksekliği
-  let seed = 11;
+  // Düz vektör: ince dalgalı kar şeridi, altından seyrek, farklı boylarda sivri, yarı saydam sarkıtlar (kümeler halinde:
+  // uzun bir sarkığın yanında kısalar), arada kar damlaları. Karo yatayda dikişsiz tekrarlar.
+  const SW = 600;
+  const SH = 44;
+  const CAP = 6; // kar şeridinin ortalama alt kenarı
+  let seed = 23;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const f = (n) => n.toFixed(1);
   const wave = (x, a, k, ph) => a * Math.sin((x / SW) * Math.PI * 2 * k + ph);
-  // Kar yastığı: üst kenar düz (çubuğun altına yapışık), alt kenar dalgalı
-  const bottom = [];
-  for (let x = -6; x <= SW + 6; x += 6) bottom.push([x, CAP + wave(x, 2.6, 4, 0.4) + wave(x, 1.4, 11, 2)]); // kenarların 6 birim dışına taşar: karolar dikişsiz birleşir
-  const capPath = `M-6 0 H${SW + 6} V${f(bottom[bottom.length - 1][1])} ${bottom.slice().reverse().map(([x, y]) => `L${x} ${f(y)}`).join(' ')} Z`;
-  const seam = bottom.map(([x, y], k) => `${k ? 'L' : 'M'}${x} ${f(y - 8 + wave(x, 2, 7, 1))}`).join(' ');
-  const shade = bottom.map(([x, y], k) => `${k ? 'L' : 'M'}${x} ${f(y - 1.2)}`).join(' ');
+  const edge = (x) => CAP + wave(x, 1.2, 5, 0.3) + wave(x, 0.7, 13, 1.7);
 
-  const ice = [];
-  let x = 14 + rnd() * 10;
-  while (x < SW - 14) {
-    const long = rnd();
-    const len = long > 0.72 ? 70 + rnd() * 22 : long > 0.35 ? 44 + rnd() * 20 : 22 + rnd() * 14;
-    const w0 = Math.min(len > 65 ? 30 + rnd() * 8 : len > 40 ? 22 + rnd() * 7 : 14 + rnd() * 6, 2 * Math.min(x, SW - x) - 2);
-    const lean = (rnd() - 0.5) * 6;
-    const top = CAP - 3;
-    const bulge = 3 + Math.floor(rnd() * 3);
-    const ph = rnd() * 6;
-    const N = 28;
-    const left = [];
-    const right = [];
-    for (let k = 0; k <= N; k++) {
-      const t = k / N;
-      const cx = x + lean * t * t + Math.sin(t * 7 + ph) * 0.8;
-      const half = (w0 / 2) * Math.pow(1 - t, 0.75) * (1 + 0.3 * Math.sin(t * Math.PI * bulge * 1.6 + ph)) * (k < 2 ? 0.9 : 1) + (k === N ? 0 : 0.8);
-      const y = top + len * t;
-      left.push([cx - half, y]);
-      right.push([cx + half, y]);
+  // sarkıt yerleri: kümeler
+  const spots = [];
+  let x = 10;
+  while (x < SW - 10) {
+    const n = 1 + Math.floor(rnd() * 3);
+    for (let k = 0; k < n && x < SW - 10; k++) {
+      const r = rnd();
+      const len = k === 0 && r > 0.45 ? 22 + rnd() * 14 : r > 0.5 ? 12 + rnd() * 8 : 6 + rnd() * 5;
+      const w = Math.min(4 + len * 0.22 + rnd() * 2, 2 * Math.min(x, SW - x) - 2);
+      spots.push({ x, len, w });
+      x += w * 0.9 + 2 + rnd() * 4;
     }
-    const tip = left[N];
-    const pts = [...left, ...right.slice(0, N).reverse()];
-    const d = `M${pts.map(([a, b]) => `${f(a)} ${f(b)}`).join(' L')} Z`;
-    ice.push(`<path d="${d}" fill="url(#ice)" stroke="#5E7286" stroke-opacity=".75" stroke-width="1.1" stroke-linejoin="round"/>`);
-    // iç lekeler: beyaz parlak ve gri-mavi gölge, sarkığın içinde kalacak boyda
-    for (let k = 1; k < N - 2; k += 1 + Math.floor(rnd() * 2)) {
-      const cx = (left[k][0] + right[k][0]) / 2;
-      const half = (right[k][0] - left[k][0]) / 2;
-      if (half < 3) continue;
-      // yatay, düzensiz parlak leke (iki üst üste elips) ve altında ince gri-mavi gölge kavsi
-      const rx = half * (0.3 + rnd() * 0.35);
-      const ry = Math.max(1.2, rx * (0.35 + rnd() * 0.25));
-      const ox = (rnd() - 0.5) * (half - rx) * 1.4;
-      const cy = left[k][1] + (rnd() - 0.5) * 2;
-      const op = (0.3 + rnd() * 0.35).toFixed(2);
-      ice.push(`<g fill="#FFFFFF" fill-opacity="${op}" transform="rotate(${f((rnd() - 0.5) * 24)} ${f(cx + ox)} ${f(cy)})"><ellipse cx="${f(cx + ox)}" cy="${f(cy)}" rx="${f(rx)}" ry="${f(ry)}"/><ellipse cx="${f(cx + ox + rx * 0.5)}" cy="${f(cy + ry * 0.4)}" rx="${f(rx * 0.6)}" ry="${f(ry * 0.8)}"/></g>`);
-      if (rnd() < 0.6) ice.push(`<path d="M${f(cx + ox - rx)} ${f(cy + ry + 0.8)} q${f(rx)} ${f(ry * 1.2)} ${f(rx * 2)} 0" stroke="#4C6074" stroke-opacity=".4" stroke-width="1.2" fill="none" stroke-linecap="round"/>`);
-    }
-    // sol kenarın içinde kısa parlama (üst yarıda)
-    const hl = left.slice(1, Math.round(N * 0.45)).map(([a, b], k2) => {
-      const k3 = k2 + 1;
-      return `${k2 ? 'L' : 'M'}${f(a + (right[k3][0] - a) * 0.22)} ${f(b)}`;
-    }).join(' ');
-    ice.push(`<path d="${hl}" stroke="#FFFFFF" stroke-opacity=".55" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`);
-    ice.push(`<ellipse cx="${f(tip[0])}" cy="${f(tip[1] - 0.6)}" rx="1.5" ry="2" fill="#E9F2F8" fill-opacity=".85" stroke="#5E7286" stroke-opacity=".6" stroke-width=".7"/>`);
-    x += w0 / 2 + 8 + rnd() * 18;
+    x += 10 + rnd() * 22;
   }
+
+  const ice = spots.map(({ x: cx, len, w }) => {
+    const top = edge(cx) - 2;
+    const tipX = cx + (rnd() - 0.5) * 1.6;
+    const tipY = top + len;
+    const h = w / 2;
+    const d = `M${f(cx - h)} ${f(top)} C${f(cx - h)} ${f(top + len * 0.35)} ${f(tipX - w * 0.1)} ${f(top + len * 0.8)} ${f(tipX)} ${f(tipY)} ` +
+      `C${f(tipX + w * 0.1)} ${f(top + len * 0.8)} ${f(cx + h)} ${f(top + len * 0.35)} ${f(cx + h)} ${f(top)} Z`;
+    const hl = `M${f(cx - h * 0.45)} ${f(top + 2)} C${f(cx - h * 0.45)} ${f(top + len * 0.3)} ${f(tipX - w * 0.12)} ${f(top + len * 0.55)} ${f(tipX - w * 0.06)} ${f(top + len * 0.7)}`;
+    const drop = len > 20 && rnd() < 0.5 ? `<circle cx="${f(tipX)}" cy="${f(tipY + 2.6)}" r="1.1" fill="#DDEEFA" fill-opacity=".8"/>` : '';
+    return `<path d="${d}" fill="url(#ice)"/><path d="${hl}" stroke="#FFFFFF" stroke-opacity=".7" stroke-width="${len > 15 ? 1.1 : 0.8}" fill="none" stroke-linecap="round"/>${drop}`;
+  });
+
+  // kar şeridi: üstü düz, altı dalgalı; yer yer yuvarlak kar sarkması
+  const pts = [];
+  for (let px = -6; px <= SW + 6; px += 5) pts.push([px, edge(px)]);
+  const cap = `M-6 0 H${SW + 6} ${pts.slice().reverse().map(([a, b]) => `L${a} ${f(b)}`).join(' ')} Z`;
+  const blobs = [];
+  for (let bx = 30 + rnd() * 40; bx < SW - 20; bx += 70 + rnd() * 90) {
+    const r = 2.5 + rnd() * 2.5;
+    const y0 = edge(bx) - 1;
+    blobs.push(`<path d="M${f(bx - r * 2.6)} ${f(y0)} C${f(bx - r * 1.4)} ${f(y0)} ${f(bx - r * 1.3)} ${f(y0 + r)} ${f(bx)} ${f(y0 + r)} C${f(bx + r * 1.3)} ${f(y0 + r)} ${f(bx + r * 1.4)} ${f(y0)} ${f(bx + r * 2.6)} ${f(y0)} Z"/>`);
+  }
+  const shade = pts.map(([a, b], k) => `${k ? 'L' : 'M'}${a} ${f(b - 0.8)}`).join(' ');
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${SW} ${SH}" width="${SW}" height="${SH}">
 <!-- Kış Odası buz sarkıtları. Üretici: test/tools/kis-scene.js (elle değiştirme). -->
 <defs>
   <linearGradient id="ice" x1="0" y1="0" x2="1" y2="0">
-    <stop offset="0" stop-color="#9FB3C4" stop-opacity=".55"/>
-    <stop offset=".35" stop-color="#E4EEF5" stop-opacity=".42"/>
-    <stop offset=".7" stop-color="#C8D7E3" stop-opacity=".38"/>
-    <stop offset="1" stop-color="#8296A8" stop-opacity=".55"/>
+    <stop offset="0" stop-color="#E6F3FC" stop-opacity=".95"/>
+    <stop offset=".45" stop-color="#B9DDF3" stop-opacity=".8"/>
+    <stop offset="1" stop-color="#6FA6CC" stop-opacity=".75"/>
   </linearGradient>
   <linearGradient id="snow" x1="0" y1="0" x2="0" y2="1">
     <stop offset="0" stop-color="#FFFFFF"/>
-    <stop offset=".75" stop-color="#EEF3F7"/>
-    <stop offset="1" stop-color="#C9D5DF"/>
+    <stop offset="1" stop-color="#E3EDF5"/>
   </linearGradient>
 </defs>
 ${ice.join('\n')}
-<path d="${capPath}" fill="url(#snow)"/>
-<path d="${shade}" stroke="#AAB9C6" stroke-width="2" fill="none" stroke-opacity=".8"/>
-<path d="${seam}" stroke="#FFFFFF" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-opacity=".9"/>
+<path d="${cap}" fill="url(#snow)"/>
+<path d="${shade}" stroke="#B4C7D7" stroke-width="1" fill="none" stroke-opacity=".7"/>
+<g fill="#E8F0F6" stroke="#B4C7D7" stroke-opacity=".5" stroke-width=".8">${blobs.join('')}</g>
 </svg>
 `;
 }
@@ -319,7 +304,7 @@ OUTFITS.forEach((o, k) => {
   fs.writeFileSync(path.join(OUT, `bere-${k + 1}.svg`), hat(o));
   fs.writeFileSync(path.join(OUT, `hirka-${k + 1}.svg`), cardigan(o));
 });
-fs.writeFileSync(path.join(OUT, 'sarkit.svg'), icicles());
+fs.writeFileSync(path.join(OUT, 'sarkit-2.svg'), icicles());
 fs.writeFileSync(path.join(OUT, 'kartopu.svg'), build(false));
 fs.writeFileSync(path.join(OUT, 'kartopu-durgun.svg'), build(true));
-console.log('kartopu.svg, kartopu-durgun.svg, sarkit.svg, bere-*.svg, hirka-*.svg yazıldı');
+console.log('kartopu.svg, kartopu-durgun.svg, sarkit-2.svg, bere-*.svg, hirka-*.svg yazıldı');
