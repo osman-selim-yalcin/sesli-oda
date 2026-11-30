@@ -336,7 +336,7 @@ function item(id) {
 // A room's uploads, newest first.
 function list(room) {
   return [...files.values()]
-    .filter((f) => f.room === room)
+    .filter((f) => f.room === room || !f.room) // without a room: uploaded before rooms were recorded
     .sort((a, b) => b.createdAt - a.createdAt)
     .map((f) => ({
       id: f.id,

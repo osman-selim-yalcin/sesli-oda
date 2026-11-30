@@ -948,4 +948,8 @@ I18N.add({
   "Sinema modu": "Cinema mode",
   "Sinema modu + sohbet: video tam ekran, sağda sohbet (Esc ile çık)": "Cinema mode + chat: full-screen video with chat on the right (Esc to exit)",
   "Sinema modu ve sohbet": "Cinema mode and chat",
+  "Videolar": "Videos",
+  "Yüklenen videolar burada durur; 3 gün sonra silinir (çalarken ya da sıradayken silinmez).": "Uploaded videos stay here; they are deleted after 3 days (not while playing or queued).",
+  "Henüz video yüklenmedi": "No videos uploaded yet",
+  "Bilgisayarından yüklediğin videolar burada listelenir; sonradan yeniden açabilirsin.": "Videos you upload from your computer are listed here; you can open them again later.",
 });

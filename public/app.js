@@ -1326,9 +1326,15 @@ $('history-playlist').onclick = () => {
 
 // Sıra / Geçmiş adresteki sekmedir (/oda/<id> ya da /oda/<id>/gecmis). Geçmiş her zaman görünür açılır: panel
 // Sıra/Geçmiş bölümüne geçer.
+// Sağ paneldeki liste sekmeleri; adresler: Sıra /oda/<id>, Geçmiş /gecmis, Videolar /videolar.
+const LIST_TABS = ['queue', 'history', 'videos'];
+const TAB_PATHS = { history: 'gecmis', videos: 'videolar' };
+const listTab = () => LIST_TABS.find((t) => !$(`${t}-view`).hidden) || 'queue';
+
 function showTab(name) {
-  for (const tab of ['queue', 'history']) $(`${tab}-view`).hidden = name !== tab;
-  if (name === 'history') pane = 'list';
+  if (!LIST_TABS.includes(name)) name = 'queue';
+  for (const tab of LIST_TABS) $(`${tab}-view`).hidden = name !== tab;
+  if (name !== 'queue') pane = 'list';
   renderFrame();
 }
 
@@ -1357,10 +1363,9 @@ function renderFrame() {
   screen.dataset.pane = pane;
   document.querySelector('.media').classList.toggle('away', !stageVisible());
   const list = pane === 'list';
-  const tab = $('history-view').hidden ? 'queue' : 'history';
+  const tab = listTab();
   setActive($('panel-chat'), !list);
-  setActive($('tab-queue'), list && tab === 'queue');
-  setActive($('tab-history'), list && tab === 'history');
+  for (const t of LIST_TABS) setActive($(`tab-${t}`), list && tab === t);
   for (const [id, on] of [
     ['tabbar-room', page === 'room' && pane === 'stage'],
     ['tabbar-chat', page === 'room' && pane === 'chat'],
@@ -1405,7 +1410,7 @@ $('nav-radio').onclick = () => go(() => showPage('radio'));
 // Adres görüneni anlatsın: Sıra/Geçmiş bölümünden çıkılınca sekme Sıra'ya döner (/gecmis yalnız Geçmiş açıkken).
 function leaveList(p) {
   pane = p;
-  if (p !== 'list') for (const tab of ['queue', 'history']) $(`${tab}-view`).hidden = tab !== 'queue';
+  if (p !== 'list') for (const tab of LIST_TABS) $(`${tab}-view`).hidden = tab !== 'queue';
 }
 // Masaüstünde 'stage' ile 'chat' aynı görünür (panelde Sohbet): görünen bir şey değişmiyorsa geçmişe adım eklenmez.
 $('panel-chat').onclick = () => {
@@ -1414,6 +1419,7 @@ $('panel-chat').onclick = () => {
 };
 $('tab-queue').onclick = () => go(() => { pane = 'list'; showTab('queue'); });
 $('tab-history').onclick = () => go(() => showTab('history'));
+$('tab-videos').onclick = () => go(() => showTab('videos'));
 
 // Telefonun alt sekme çubuğu
 const showRoomPane = (p) => go(() => { leaveList(p); showPage('room'); });
@@ -1570,7 +1576,7 @@ const GAME_PATHS = { tier: 'tier', timing: 'sure', dino: 'dinozor', kelime: 'kel
 function viewPath(view) {
   const base = `/oda/${view.room}`;
   if (view.page === 'radio') return `${base}/radyo`;
-  if (view.page === 'room') return view.tab === 'history' ? `${base}/gecmis` : base;
+  if (view.page === 'room') return TAB_PATHS[view.tab] ? `${base}/${TAB_PATHS[view.tab]}` : base;
   if (!GAME_PATHS[view.game]) return `${base}/oyunlar`;
   return `${base}/oyunlar/${GAME_PATHS[view.game]}` + (view.game === 'tier' && view.list != null ? `/${view.list}` : '');
 }
@@ -1579,7 +1585,8 @@ function viewPath(view) {
 function pathView(path) {
   const [top, room, first, second, third] = path.split('/').filter(Boolean);
   if (top !== 'oda' || !/^[\w-]+$/.test(room || '')) return { page: top === 'uyeler' ? 'members' : 'list' };
-  const view = { room, page: 'room', tab: first === 'gecmis' ? 'history' : 'queue', game: 'home', list: null };
+  const tab = Object.keys(TAB_PATHS).find((t) => TAB_PATHS[t] === first) || 'queue';
+  const view = { room, page: 'room', tab, game: 'home', list: null };
   if (first === 'radyo') view.page = 'radio';
   if (first !== 'oyunlar') return view;
   view.page = 'games';
@@ -1591,7 +1598,7 @@ function pathView(path) {
 const currentView = () => ({
   room: roomId,
   page: !$('radio').hidden ? 'radio' : $('games').hidden ? 'room' : 'games',
-  tab: $('history-view').hidden ? 'queue' : 'history',
+  tab: listTab(),
   game: GAMES.find((g) => !$(`game-${g}`).hidden) || 'home',
   list: openListId,
   pane,
@@ -6674,6 +6681,7 @@ const VIDEO_PARALLEL = 3;
 function setVideoUpload(max) {
   videoUploadMax = Number(max) || 0;
   $('video-upload').hidden = !videoUploadMax;
+  $('queue-upload').hidden = !videoUploadMax;
 }
 
 const formatGB = (bytes) => (bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).toFixed(1)} GB` : `${Math.round(bytes / 1024 ** 2)} MB`);
@@ -6795,9 +6803,8 @@ let videoLibrary = [];
 
 function setVideoLibrary(list) {
   videoLibrary = Array.isArray(list) ? list : [];
-  const box = $('video-library');
-  box.hidden = videoLibrary.length === 0;
-  $('video-library-count').textContent = videoLibrary.length || '';
+  $('videos-count').textContent = videoLibrary.length || '';
+  $('videos-empty').hidden = videoLibrary.length > 0;
   const ol = $('video-library-list');
   ol.innerHTML = '';
   for (const v of videoLibrary) {
@@ -6813,7 +6820,8 @@ function setVideoLibrary(list) {
     li.querySelector('.q-title').textContent = v.title;
     const hours = Math.max(1, Math.round((v.expiresAt - serverNow()) / 3600000));
     const left = hours >= 24 ? `${Math.round(hours / 24)} gün kaldı` : `${hours} saat kaldı`;
-    li.querySelector('.small').textContent = [v.by, formatGB(v.size), left].filter(Boolean).join(' · ');
+    const when = new Date(v.createdAt).toLocaleString(I18N.locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    li.querySelector('.small').textContent = [v.by, when, formatGB(v.size), left].filter(Boolean).join(' · ');
     li.querySelector('[data-act=add]').onclick = (e) => {
       socket.emit('media:add', `f:${v.id}`);
       e.currentTarget.disabled = true;
@@ -6832,6 +6840,11 @@ function setVideoLibrary(list) {
 socket.on('videos', setVideoLibrary);
 
 $('video-upload-btn').onclick = () => $('video-file').click();
+// Sıra'daki düğme dosyayı seçtirir ve ilerleme görünsün diye Videolar sekmesine geçer.
+$('queue-upload').onclick = () => {
+  $('video-file').click();
+  go(() => showTab('videos'));
+};
 
 // ---------- Sinema modları ----------
 // "cinema": video tam ekran; "cinema-chat": video tam ekran + sağda sohbet. Sayfa tam ekrana alınır (desteklemeyen

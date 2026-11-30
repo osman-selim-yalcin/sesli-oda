@@ -8,7 +8,7 @@
 (() => {
   const KEY = 'lang';
   const LANGS = ['tr', 'en'];
-  const FILES = ['/lang/en-ui.js?v=video3', '/lang/en-games.js?v=yapboz2', '/lang/en-server.js?v=video2'];
+  const FILES = ['/lang/en-ui.js?v=video4', '/lang/en-games.js?v=yapboz2', '/lang/en-server.js?v=video2'];
   const ATTRS = ['placeholder', 'title', 'aria-label', 'alt'];
 
   function initial() {
