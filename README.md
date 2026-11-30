@@ -139,8 +139,9 @@ ayarlarından seçip "Uygula"ya basar; odadaki herkeste sayfa yenilenmeden deği
 her zaman varsayılan temadadır (Gece Odası). Temalar: Gece Odası (`gece`, koyu, varsayılan), Aydınlık Oda
 (`aydinlik`, açık), Piksel Oda (`piksel`, retro oyun: kendi piksel yazı tipleri ve piksel ikon seti), Kış Odası
 (`kis`, soğuk mavi gece; boyalı kar taneleriyle kar yağışı ve kış süsleri: boyalı kardan adam ve bulutlar
-`public/themes/kis/` altında, buz sarkıtları ile kar yığınları tema dosyasında gömülü SVG; boş oynatıcıda iki chibi
-kartopu atışır, sahne `test/tools/kis-scene.js` ile üretilir; hızlı emoji satırı da kışa göre, `app.js`
+`public/themes/kis/` altında, kar yığınları tema dosyasında gömülü SVG; yılbaşı süsleri: üst çubuktan sarkan yanıp
+sönen ışıklar, odadakilerde Noel Baba / cüce şapkası, boş oynatıcıda süslü yılbaşı ağacı ve hediyelerin yanında iki chibi
+kartopu atışır; ışıklar, sahne ve şapkalar `test/tools/kis-scene.js` ile üretilir; hızlı emoji satırı da kışa göre, `app.js`
 `THEME_QUICK_EMOJIS`)) ve Neon Oda
 (`neon`, koyu mor-lacivert zemin, kutularda ve düğmelerde "uzay simi" kenarlar: renkli degrade üstünde sim noktaları;
 masaüstünde sahne üç bölmeli bir oyun konsolu gibi dizilir: solda ince kişiler sütunu, sol kanatta ses kadranı ve

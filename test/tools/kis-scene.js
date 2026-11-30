@@ -1,13 +1,14 @@
 #!/usr/bin/env node
-// Kış Odası: boş oynatıcıdaki kartopu sahnesi. İki chibi çocuk sırayla birbirine kartopu atar (5 saniyelik döngü):
+// Kış Odası (yılbaşı): boş oynatıcıdaki kartopu sahnesi; solda süslü yılbaşı ağacı, hediyeler. İki chibi çocuk sırayla birbirine kartopu atar (5 saniyelik döngü):
 // sol eğilip atar, top yay çizerek uçar, sağdakinin yüzüne çarpar (geri savrulur, gözlerini kısar, yüzünde kar
 // dağılır); sonra sıra sağdakindedir. Arada yavaş kar yağar. Çizimler bu dosyada elle yapılmıştır.
 //
 // Çıktı:
 //   public/themes/kis/kartopu.svg         canlı sahne (CSS animasyonu SVG'nin içinde; zemin resmi olarak da oynar)
 //   public/themes/kis/kartopu-durgun.svg  aynı sahne hareketsiz (hareketi azalt ayarı)
-//   public/themes/kis/sarkit-2.svg          buz sarkıtları şeridi (yatayda kendini tekrarlar; üst çubuk ve sohbet sekmeleri)
-//   public/themes/kis/bere-1.svg, bere-2.svg    odadakilerin avatarına örgü bere (iki renk takımı)
+//   public/themes/kis/isiklar.svg           yılbaşı ışıkları şeridi (kar şeridi + sarkan ampuller; yatayda tekrarlar)
+//   public/themes/kis/isiklar-durgun.svg    aynı şerit yanıp sönmeden (hareketi azalt ayarı)
+//   public/themes/kis/bere-1.svg, bere-2.svg    odadakilerin avatarına Noel Baba / cüce şapkası (iki renk takımı)
 //   public/themes/kis/hirka-1.svg, hirka-2.svg  avatarın altına V yakalı düğmeli hırka (iki renk takımı)
 // Zemin (karlı tepeler), boyalı kardan adam ve bulutlar kis.css'te ayrı katmandır; bu sahne şeffaf zeminlidir.
 //
@@ -151,6 +152,103 @@ const FLAKES = [[40, 2.2, 11, 0], [95, 1.6, 14, -6], [210, 2.6, 12, -3], [265, 1
   [385, 1.6, 15, -7], [440, 2.4, 11, -4], [520, 1.8, 14, -10], [575, 2.2, 12, -2], [615, 1.5, 16, -12],
   [160, 1.8, 13, -8], [470, 1.4, 17, -5]];
 
+// Yılbaşı ağacı (sahnenin solunda, karın üstünde): dört kat dalgalı etekli koyu yeşil dallar, katların ucunda kar,
+// altın sim, renkli toplar, yanıp sönen küçük ışıklar, tepede parlayan yıldız. Dibinde ve sahnenin sağında hediye
+// paketleri. Durgun kopyada ışıklar yanık, yıldız sabit.
+const TREE = { x: 62, base: GROUND - 2, h: 168, w: 104 };
+function tree(still) {
+  const { x, base, h, w } = TREE;
+  const f = (n) => n.toFixed(1);
+  const tiers = [
+    { top: base - h, bottom: base - h * 0.62, half: w * 0.26 },
+    { top: base - h * 0.8, bottom: base - h * 0.4, half: w * 0.36 },
+    { top: base - h * 0.6, bottom: base - h * 0.18, half: w * 0.44 },
+    { top: base - h * 0.4, bottom: base - 14, half: w * 0.5 },
+  ];
+  // katı bir üçgen; alt kenarı dalgalı (dal uçları)
+  const tierPath = ({ top, bottom, half }) => {
+    const n = 5;
+    let d = `M${f(x)} ${f(top)} L${f(x + half)} ${f(bottom)} `;
+    for (let k = n; k > 0; k--) {
+      const x1 = x - half + ((2 * half) / n) * k;
+      const x0 = x - half + ((2 * half) / n) * (k - 1);
+      d += `Q${f((x0 + x1) / 2)} ${f(bottom + 7)} ${f(x0)} ${f(bottom)} `;
+    }
+    return `${d}Z`;
+  };
+  const snow = ({ bottom, half }) => {
+    const n = 5;
+    let d = '';
+    for (let k = 0; k < n; k++) {
+      const x0 = x - half + ((2 * half) / n) * k;
+      const x1 = x0 + (2 * half) / n;
+      d += `M${f(x0 + 2)} ${f(bottom + 1)} Q${f((x0 + x1) / 2)} ${f(bottom + 8)} ${f(x1 - 2)} ${f(bottom + 1)} `;
+    }
+    return d;
+  };
+  const body = tiers.map((t) => `<path d="${tierPath(t)}" fill="#1F5C3C"/>
+    <path d="M${f(x)} ${f(t.top)} L${f(x - t.half)} ${f(t.bottom)} Q${f(x - t.half * 0.6)} ${f(t.bottom + 7)} ${f(x - t.half * 0.2)} ${f(t.bottom)} Z" fill="#2C7A50" opacity=".8"/>
+    <path d="${snow(t)}" stroke="#EEF5FB" stroke-width="3.2" fill="none" stroke-linecap="round"/>`).join('');
+  // altın sim: katların ortasından aşağı sarkan yaylar
+  const garland = tiers.slice(1).map((t, k) => {
+    const y = t.top + (t.bottom - t.top) * 0.55;
+    const half = t.half * 0.62;
+    return `<path d="M${f(x - half)} ${f(y - 4 - k)} Q${f(x)} ${f(y + 9)} ${f(x + half)} ${f(y - 8 + k)}" stroke="#F2C14E" stroke-width="2.2" fill="none" stroke-dasharray="1 3.2" stroke-linecap="round"/>`;
+  }).join('');
+  // toplar
+  const balls = [[-20, 0.86, '#E2404F'], [18, 0.9, '#5AB8FF'], [-6, 0.7, '#F2C14E'], [26, 0.66, '#E2404F'],
+    [-28, 0.5, '#B07BE0'], [10, 0.48, '#E2404F'], [-12, 0.3, '#5AB8FF'], [14, 0.24, '#F2C14E'], [-38, 0.93, '#F2C14E'], [40, 0.95, '#B07BE0']]
+    .map(([dx, ty, c]) => {
+      const cy = base - h * (1 - ty) - 6;
+      return `<circle cx="${f(x + dx)}" cy="${f(cy)}" r="4.6" fill="${c}"/><circle cx="${f(x + dx - 1.5)}" cy="${f(cy - 1.6)}" r="1.4" fill="#FFFFFF" opacity=".75"/>`;
+    }).join('');
+  // küçük ışıklar
+  const COLORS = ['#FFE27A', '#FF6B7A', '#7CE3A0', '#8CCBFF'];
+  const dots = [[-14, 0.16], [8, 0.12], [-2, 0.36], [22, 0.38], [-24, 0.4], [4, 0.56], [-34, 0.62], [30, 0.6], [-16, 0.78], [12, 0.76], [36, 0.82], [-44, 0.85], [0, 0.94], [24, 0.97]]
+    .map(([dx, ty], k) => {
+      const cy = base - h * (1 - ty) - 4;
+      const c = COLORS[k % COLORS.length];
+      return `<g class="${still ? '' : `lt lt${k % 3}`}"><circle cx="${f(x + dx)}" cy="${f(cy)}" r="5" fill="${c}" opacity=".35" filter="url(#tglow)"/><circle cx="${f(x + dx)}" cy="${f(cy)}" r="1.9" fill="${c}"/></g>`;
+    }).join('');
+  // yıldız
+  const sx = x;
+  const sy = base - h - 4;
+  const star = Array.from({ length: 10 }, (_, k) => {
+    const r = k % 2 ? 5.2 : 12;
+    const a = (Math.PI / 5) * k - Math.PI / 2;
+    return `${f(sx + r * Math.cos(a))} ${f(sy + r * Math.sin(a))}`;
+  }).join(' L');
+  const trunk = `<rect x="${f(x - 7)}" y="${f(base - 16)}" width="14" height="16" rx="2" fill="#6B4430"/><rect x="${f(x - 7)}" y="${f(base - 16)}" width="5" height="16" fill="#553524"/>`;
+  return `
+  <ellipse cx="${f(x)}" cy="${f(base + 2)}" rx="${f(w * 0.52)}" ry="6" fill="#040A12" opacity=".3"/>
+  ${trunk}
+  ${body}
+  ${garland}
+  ${balls}
+  ${dots}
+  <g class="${still ? '' : 'star'}" style="transform-origin:${f(sx)}px ${f(sy)}px">
+    <circle cx="${f(sx)}" cy="${f(sy)}" r="16" fill="#FFD966" opacity=".35" filter="url(#tglow)"/>
+    <path d="M${star} Z" fill="#FFD447" stroke="#E0A92A" stroke-width="1.2" stroke-linejoin="round"/>
+    <path d="M${f(sx - 2)} ${f(sy - 6)} L${f(sx - 4)} ${f(sy + 1)}" stroke="#FFF6CF" stroke-width="1.4" stroke-linecap="round"/>
+  </g>`;
+}
+
+// Hediye paketi: kutu, kapak, iki şerit, fiyonk. x: orta, w/h: kutu boyu
+function gift(x, w, h, box, boxDark, ribbon) {
+  const y = GROUND - h;
+  const f = (n) => n.toFixed(1);
+  return `
+  <ellipse cx="${f(x)}" cy="${GROUND + 1}" rx="${f(w * 0.6)}" ry="3.5" fill="#040A12" opacity=".3"/>
+  <rect x="${f(x - w / 2)}" y="${f(y + 5)}" width="${f(w)}" height="${f(h - 5)}" rx="1.5" fill="${box}"/>
+  <rect x="${f(x - w / 2)}" y="${f(y + 5)}" width="${f(w * 0.3)}" height="${f(h - 5)}" fill="${boxDark}" opacity=".5"/>
+  <rect x="${f(x - w / 2 - 2)}" y="${f(y)}" width="${f(w + 4)}" height="7" rx="1.5" fill="${box}"/>
+  <rect x="${f(x - w / 2 - 2)}" y="${f(y)}" width="${f(w + 4)}" height="2.4" fill="#FFFFFF" opacity=".25"/>
+  <rect x="${f(x - 2.5)}" y="${f(y)}" width="5" height="${f(h)}" fill="${ribbon}"/>
+  <rect x="${f(x - w / 2)}" y="${f(y + 5 + (h - 5) / 2 - 2)}" width="${f(w)}" height="4" fill="${ribbon}" opacity=".9"/>
+  <path d="M${f(x)} ${f(y)} C${f(x - 10)} ${f(y - 11)} ${f(x - 14)} ${f(y - 2)} ${f(x)} ${f(y)} C${f(x + 14)} ${f(y - 2)} ${f(x + 10)} ${f(y - 11)} ${f(x)} ${f(y)} Z" fill="${ribbon}"/>
+  <circle cx="${f(x)}" cy="${f(y - 1)}" r="2.4" fill="${ribbon}"/>`;
+}
+
 function build(still) {
   const [l, r] = KIDS;
   const b1 = ball('a', hand(l), world(r, FACE), 12, 34);
@@ -164,87 +262,105 @@ function build(still) {
   ${kidCss('l', 0, 80, 92)}
   ${kidCss('r', 46, 34, 44)}
   ${b1.css}
-  ${b2.css}`;
+  ${b2.css}
+  .lt { animation: lt 2.2s ease-in-out infinite; }
+  .lt1 { animation-duration: 2.9s; animation-delay: -.8s; }
+  .lt2 { animation-duration: 1.7s; animation-delay: -1.3s; }
+  @keyframes lt { 0%, 100% { opacity: 1; } 50% { opacity: .3; } }
+  .star { animation: star 3s ease-in-out infinite; }
+  @keyframes star { 50% { transform: scale(1.08); opacity: .9; } }`;
   const flakes = FLAKES.map(([x, rad, d, delay]) =>
     `<circle class="flake" cx="${x}" cy="0" r="${rad}" fill="#EAF3FA" opacity=".75" style="animation-duration:${d}s;animation-delay:${delay}s"/>`).join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
 <!-- Kış Odası kartopu sahnesi. Üretici: test/tools/kis-scene.js (elle değiştirme). -->
+<defs><filter id="tglow" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="3"/></filter></defs>
 <style>${still ? '' : css}</style>
 <g>${still ? '' : flakes}</g>
+${tree(still)}
+${gift(36, 22, 18, '#C8303F', '#8F1F2B', '#F2C14E')}
+${gift(90, 18, 14, '#2E8B57', '#1F6640', '#E2404F')}
+${gift(574, 26, 22, '#5AB8FF', '#3A86C2', '#F6F1EA')}
+${gift(603, 18, 15, '#F2C14E', '#C4932B', '#C8303F')}
 ${KIDS.map(kid).join('')}
 ${still ? '' : b1.el + b2.el}
 </svg>
 `;
 }
 
-// Buz sarkıtları: üstte kalın, yuvarlak kenarlı kar yastığı (alt kenarı dalgalı, ortasında açık bir dikiş), altında
-// boğum boğum, yarı saydam buz sarkıtları: koyu kenar çizgisi, içinde beyaz parlak lekeler ve gri-mavi gölge
-// lekeleri, ucu damla gibi yuvarlak. Şerit SW genişliğinde kendini tekrarlar (dalgalar SW'yi tam böler, sarkıtlar
-// kenara taşmaz). Rastgelelik sabit tohumlu: her üretimde aynı çıktı.
-function icicles() {
-  // Düz vektör: ince dalgalı kar şeridi, altından seyrek, farklı boylarda sivri, yarı saydam sarkıtlar (kümeler halinde:
-  // uzun bir sarkığın yanında kısalar), arada kar damlaları. Karo yatayda dikişsiz tekrarlar.
+// Yılbaşı ışıkları: üstte ince dalgalı kar şeridi, altından kubbe kubbe sarkan koyu yeşil kablo ve kabloya takılı renkli
+// ampuller (kırmızı, altın, yeşil, mavi, pembe). Ampuller sırayla yanıp söner (SVG'nin içindeki CSS; durgun kopyada
+// hepsi yanık). Karo SW genişliğinde dikişsiz tekrarlar: kablo her SPAN'de bir kancaya bağlanır, SW'yi tam böler.
+// Rastgelelik sabit tohumlu: her üretimde aynı çıktı.
+function lights(still) {
   const SW = 600;
   const SH = 44;
   const CAP = 6; // kar şeridinin ortalama alt kenarı
-  let seed = 23;
+  const SPAN = 100; // kancalar arası
+  const SAG = 13; // kablonun kancalar arasında sarkması
+  const COLORS = ['#FF4D5E', '#FFC94A', '#4CD07D', '#5AB8FF', '#FF7AD9'];
+  let seed = 11;
   const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   const f = (n) => n.toFixed(1);
   const wave = (x, a, k, ph) => a * Math.sin((x / SW) * Math.PI * 2 * k + ph);
   const edge = (x) => CAP + wave(x, 1.2, 5, 0.3) + wave(x, 0.7, 13, 1.7);
+  const HOOK = CAP + 2;
 
-  // sarkıt yerleri: kümeler
-  const spots = [];
-  let x = 10;
-  while (x < SW - 10) {
-    const n = 1 + Math.floor(rnd() * 3);
-    for (let k = 0; k < n && x < SW - 10; k++) {
-      const r = rnd();
-      const len = k === 0 && r > 0.45 ? 22 + rnd() * 14 : r > 0.5 ? 12 + rnd() * 8 : 6 + rnd() * 5;
-      const w = Math.min(4 + len * 0.22 + rnd() * 2, 2 * Math.min(x, SW - x) - 2);
-      spots.push({ x, len, w });
-      x += w * 0.9 + 2 + rnd() * 4;
+  // kablo: her açıklıkta ikinci dereceden eğri (uçlar kancada, ortası SAG kadar aşağıda)
+  const at = (x0, t) => [x0 + SPAN * t, HOOK + SAG * 4 * t * (1 - t)];
+  const slope = (t) => (SAG * 4 * (1 - 2 * t)) / SPAN; // dy/dx
+  let wire = '';
+  const bulbs = [];
+  let n = 0;
+  for (let x0 = 0; x0 < SW; x0 += SPAN) {
+    wire += `M${x0} ${HOOK} Q${x0 + SPAN / 2} ${HOOK + SAG * 2} ${x0 + SPAN} ${HOOK} `;
+    for (const t of [0.14, 0.38, 0.62, 0.86]) {
+      const [bx, by] = at(x0, t);
+      const deg = (Math.atan(slope(t)) * 180) / Math.PI; // ampul kabloya dik sarkar
+      const color = COLORS[n % COLORS.length];
+      const tw = n % 3;
+      bulbs.push({ bx, by, deg: deg * 0.6 + (rnd() - 0.5) * 10, color, tw, delay: (rnd() * 2.4).toFixed(2) });
+      n++;
     }
-    x += 10 + rnd() * 22;
   }
 
-  const ice = spots.map(({ x: cx, len, w }) => {
-    const top = edge(cx) - 2;
-    const tipX = cx + (rnd() - 0.5) * 1.6;
-    const tipY = top + len;
-    const h = w / 2;
-    const d = `M${f(cx - h)} ${f(top)} C${f(cx - h)} ${f(top + len * 0.35)} ${f(tipX - w * 0.1)} ${f(top + len * 0.8)} ${f(tipX)} ${f(tipY)} ` +
-      `C${f(tipX + w * 0.1)} ${f(top + len * 0.8)} ${f(cx + h)} ${f(top + len * 0.35)} ${f(cx + h)} ${f(top)} Z`;
-    const hl = `M${f(cx - h * 0.45)} ${f(top + 2)} C${f(cx - h * 0.45)} ${f(top + len * 0.3)} ${f(tipX - w * 0.12)} ${f(top + len * 0.55)} ${f(tipX - w * 0.06)} ${f(top + len * 0.7)}`;
-    const drop = len > 20 && rnd() < 0.5 ? `<circle cx="${f(tipX)}" cy="${f(tipY + 2.6)}" r="1.1" fill="#DDEEFA" fill-opacity=".8"/>` : '';
-    return `<path d="${d}" fill="url(#ice)"/><path d="${hl}" stroke="#FFFFFF" stroke-opacity=".7" stroke-width="${len > 15 ? 1.1 : 0.8}" fill="none" stroke-linecap="round"/>${drop}`;
-  });
+  const bulb = ({ bx, by, deg, color, tw, delay }) => `
+  <g transform="translate(${f(bx)} ${f(by)}) rotate(${f(deg)})">
+    <g class="${still ? '' : `tw tw${tw}`}" style="${still ? '' : `animation-delay:-${delay}s`}">
+      <circle cx="0" cy="9" r="8.5" fill="${color}" opacity=".35" filter="url(#glow)"/>
+      <path d="M0 2.6 C3.6 2.6 4 6 3.6 8.8 C3.2 11.8 1.6 13.6 0 13.6 C-1.6 13.6 -3.2 11.8 -3.6 8.8 C-4 6 -3.6 2.6 0 2.6 Z" fill="${color}"/>
+      <path d="M-1.6 5.2 C-2.4 7 -2.3 9.4 -1.4 11" stroke="#FFFFFF" stroke-opacity=".75" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+    </g>
+    <rect x="-2.3" y="-0.6" width="4.6" height="3.8" rx="1" fill="#1D3B2A"/>
+  </g>`;
 
-  // kar şeridi: üstü düz, altı dalgalı; yer yer yuvarlak kar sarkması
+  // kar şeridi (üstü düz, altı dalgalı) ve yer yer yuvarlak kar sarkmaları
   const pts = [];
   for (let px = -6; px <= SW + 6; px += 5) pts.push([px, edge(px)]);
   const cap = `M-6 0 H${SW + 6} ${pts.slice().reverse().map(([a, b]) => `L${a} ${f(b)}`).join(' ')} Z`;
+  const shade = pts.map(([a, b], k) => `${k ? 'L' : 'M'}${a} ${f(b - 0.8)}`).join(' ');
   const blobs = [];
   for (let bx = 30 + rnd() * 40; bx < SW - 20; bx += 70 + rnd() * 90) {
     const r = 2.5 + rnd() * 2.5;
     const y0 = edge(bx) - 1;
     blobs.push(`<path d="M${f(bx - r * 2.6)} ${f(y0)} C${f(bx - r * 1.4)} ${f(y0)} ${f(bx - r * 1.3)} ${f(y0 + r)} ${f(bx)} ${f(y0 + r)} C${f(bx + r * 1.3)} ${f(y0 + r)} ${f(bx + r * 1.4)} ${f(y0)} ${f(bx + r * 2.6)} ${f(y0)} Z"/>`);
   }
-  const shade = pts.map(([a, b], k) => `${k ? 'L' : 'M'}${a} ${f(b - 0.8)}`).join(' ');
+  const css = `
+  .tw { animation: tw 2.4s ease-in-out infinite; }
+  .tw1 { animation-duration: 3.1s; }
+  .tw2 { animation-duration: 1.9s; }
+  @keyframes tw { 0%, 100% { opacity: 1; } 45% { opacity: .35; } 60% { opacity: .5; } }`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${SW} ${SH}" width="${SW}" height="${SH}">
-<!-- Kış Odası buz sarkıtları. Üretici: test/tools/kis-scene.js (elle değiştirme). -->
+<!-- Kış Odası yılbaşı ışıkları. Üretici: test/tools/kis-scene.js (elle değiştirme). -->
 <defs>
-  <linearGradient id="ice" x1="0" y1="0" x2="1" y2="0">
-    <stop offset="0" stop-color="#E6F3FC" stop-opacity=".95"/>
-    <stop offset=".45" stop-color="#B9DDF3" stop-opacity=".8"/>
-    <stop offset="1" stop-color="#6FA6CC" stop-opacity=".75"/>
-  </linearGradient>
+  <filter id="glow" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation="3"/></filter>
   <linearGradient id="snow" x1="0" y1="0" x2="0" y2="1">
     <stop offset="0" stop-color="#FFFFFF"/>
     <stop offset="1" stop-color="#E3EDF5"/>
   </linearGradient>
 </defs>
-${ice.join('\n')}
+<style>${still ? '' : css}</style>
+<path d="${wire}" stroke="#1D3B2A" stroke-width="1.6" fill="none"/>
+${bulbs.map(bulb).join('')}
 <path d="${cap}" fill="url(#snow)"/>
 <path d="${shade}" stroke="#B4C7D7" stroke-width="1" fill="none" stroke-opacity=".7"/>
 <g fill="#E8F0F6" stroke="#B4C7D7" stroke-opacity=".5" stroke-width=".8">${blobs.join('')}</g>
@@ -255,25 +371,24 @@ ${ice.join('\n')}
 // Odadakilerin kış kıyafeti: örgü bere (ponpon, desenli şerit, kıvrık ağız) ve V yakalı düğmeli hırka. İki renk takımı
 // (kartopu sahnesindeki çocuklarla aynı): 1 kırmızı bere + camgöbeği hırka, 2 hardal bere + lila hırka.
 const OUTFITS = [
-  { hat: '#C8404F', hatDark: '#9E2E3C', band: '#F1E3D3', coat: '#4E97A8', coatDark: '#3A7584', trim: '#F1E3D3' },
-  { hat: '#E2A43A', hatDark: '#B9802A', band: '#F7EEDF', coat: '#A68BCB', coatDark: '#8169A6', trim: '#F7EEDF' },
+  { hat: '#D23040', hatDark: '#9A2232', band: '#F7F3EC', coat: '#4E97A8', coatDark: '#3A7584', trim: '#F1E3D3' },
+  { hat: '#2E8B57', hatDark: '#1F6640', band: '#F7F3EC', coat: '#A68BCB', coatDark: '#8169A6', trim: '#F7EEDF' },
 ];
 function hat(o) {
-  const ribs = [26, 38, 50, 60, 70, 82, 94].map((x) => `<path d="M${x} ${x < 60 ? 26 + (60 - x) * 0.35 : 26 + (x - 60) * 0.35} Q${x + (x - 60) * 0.12} 46 ${x + (x - 60) * 0.18} 60" stroke="${o.hatDark}" stroke-opacity=".45" stroke-width="2" fill="none" stroke-linecap="round"/>`).join('');
-  const diamonds = [30, 44, 58, 72, 86].map((x) => `<path d="M${x + 2} 40 l4 -4 l4 4 l-4 4z" fill="${o.hat}"/>`).join('');
-  const cuffRibs = Array.from({ length: 17 }, (_, k) => `<path d="M${14 + k * 6} 60 v15" stroke="${o.hatDark}" stroke-opacity=".5" stroke-width="2" stroke-linecap="round"/>`).join('');
-  const fluff = [[60, 13, 12], [51, 16, 7], [69, 16, 7], [55, 7, 7], [65, 7, 7], [60, 20, 7]].map(([cx, cy, r]) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${o.band}"/>`).join('');
+  // Noel Baba / cüce şapkası: kalın kürk kenarlı, ucu yana sarkan yumuşak külah, ucunda ponpon.
+  const fur = [[16, 68, 9], [30, 66, 10], [46, 65, 10], [62, 65, 10], [78, 65, 10], [94, 66, 10], [106, 68, 9]]
+    .map(([cx, cy, r]) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${o.band}"/>`).join('');
+  const pom = [[104, 30, 10], [96, 34, 6], [112, 34, 6], [100, 24, 6], [109, 24, 6], [104, 38, 6]]
+    .map(([cx, cy, r]) => `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${o.band}"/>`).join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 84" width="120" height="84">
-<!-- Kış Odası avatar beresi. Üretici: test/tools/kis-scene.js (elle değiştirme). -->
-<path d="M14 64 Q12 22 60 21 Q108 22 106 64 Z" fill="${o.hat}"/>
-<path d="M14 64 Q12 22 60 21 Q40 26 30 64 Z" fill="${o.hatDark}" opacity=".35"/>
-${ribs}
-<path d="M17 36 Q60 28 103 36 L105 46 Q60 38 15 46 Z" fill="${o.band}"/>
-${diamonds}
-<rect x="8" y="57" width="104" height="22" rx="11" fill="${o.hatDark}"/>
-<rect x="8" y="57" width="104" height="9" rx="4.5" fill="${o.hat}" opacity=".55"/>
-${cuffRibs}
-<g>${fluff}<circle cx="56" cy="9" r="3.5" fill="#FFFFFF" opacity=".7"/></g>
+<!-- Kış Odası avatar şapkası. Üretici: test/tools/kis-scene.js (elle değiştirme). -->
+<path d="M14 64 C16 34 38 14 64 12 C86 11 100 20 104 30 C94 24 84 24 78 30 C90 40 100 52 106 64 Z" fill="${o.hat}"/>
+<path d="M14 64 C16 34 38 14 64 12 C46 22 36 42 34 64 Z" fill="${o.hatDark}" opacity=".45"/>
+<path d="M78 30 C86 26 96 26 104 30" stroke="${o.hatDark}" stroke-width="2" fill="none" opacity=".6"/>
+<rect x="8" y="58" width="104" height="20" rx="10" fill="${o.band}"/>
+<g>${fur}</g>
+<path d="M14 72 Q60 80 106 72" stroke="#D9D2C7" stroke-width="2" fill="none" opacity=".7"/>
+<g>${pom}<circle cx="100" cy="26" r="3" fill="#FFFFFF" opacity=".8"/></g>
 </svg>
 `;
 }
@@ -304,7 +419,8 @@ OUTFITS.forEach((o, k) => {
   fs.writeFileSync(path.join(OUT, `bere-${k + 1}.svg`), hat(o));
   fs.writeFileSync(path.join(OUT, `hirka-${k + 1}.svg`), cardigan(o));
 });
-fs.writeFileSync(path.join(OUT, 'sarkit-2.svg'), icicles());
+fs.writeFileSync(path.join(OUT, 'isiklar.svg'), lights(false));
+fs.writeFileSync(path.join(OUT, 'isiklar-durgun.svg'), lights(true));
 fs.writeFileSync(path.join(OUT, 'kartopu.svg'), build(false));
 fs.writeFileSync(path.join(OUT, 'kartopu-durgun.svg'), build(true));
-console.log('kartopu.svg, kartopu-durgun.svg, sarkit-2.svg, bere-*.svg, hirka-*.svg yazıldı');
+console.log('kartopu.svg, kartopu-durgun.svg, isiklar.svg, isiklar-durgun.svg, bere-*.svg, hirka-*.svg yazıldı');
