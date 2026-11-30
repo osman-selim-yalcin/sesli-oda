@@ -24,7 +24,8 @@ const UPLOAD_COOLDOWN = process.env.YAPBOZ_UPLOAD_COOLDOWN_MS != null ? Number(p
 const MOVE_GAP = 30; // ms; istemci 50 ms'de bir yollar, daha sıkı gelen hareket atlanır
 const NAME_MAX = 40;
 const MIN_SIDE = 100; // px; daha küçük resimden yapboz olmaz
-const MAX_SIDE = 2400; // px; istemci bundan büyüğünü küçültüp yollar (başlıktaki dev boyut sekmeleri çökertir)
+const MAX_SIDE = 4800; // px; istemci bundan büyüğünü küçültüp yollar (başlıktaki dev boyut sekmeleri çökertir)
+const WORLD_SIDE = 2400; // yapboz dünyasının uzun kenarı en fazla bu; büyük resim istemcide ölçeklenip daha keskin kesilir
 const MAX_RATIO = 4; // uzun kenar / kısa kenar
 
 // JPEG'in SOF bölümünden genişlik ve yükseklik; bulunamazsa null.
@@ -42,7 +43,7 @@ function jpegSize(buf) {
   return null;
 }
 
-function create({ io, getRoom, postSystem, store, IMAGE_TYPES = {}, IMAGE_MAX_BYTES = 3 * 1024 * 1024 }) {
+function create({ io, getRoom, postSystem, store, IMAGE_TYPES = {}, IMAGE_MAX_BYTES = 6 * 1024 * 1024 }) {
   const lists = new Map();    // oda kodu -> [yapboz]
   const live = new Map();     // yapboz id -> { held: Map<g, { sid, name, at }>, solvers: Map<sid, name> }
   const opened = new Map();   // soket id -> { code, id }
@@ -87,7 +88,7 @@ function create({ io, getRoom, postSystem, store, IMAGE_TYPES = {}, IMAGE_MAX_BY
 
   // Grubun sunucudaki yeri (yapboz:dropped biçiminde): kilidi düşen ya da kilitsiz hareket eden istemci düzelir.
   function correction(p, g) {
-    return { id: p.id, from: g, pieces: Y.members(p, g).map((i) => [i, p.x[i], p.y[i], g]), progress: Y.progress(p), done: p.done };
+    return { id: p.id, from: g, pieces: Y.members(p, g).map((i) => [i, p.x[i], p.y[i], g]), progress: Y.progress(p), done: p.done, fix: true };
   }
 
   function release(code, id, g) {
@@ -184,7 +185,9 @@ function create({ io, getRoom, postSystem, store, IMAGE_TYPES = {}, IMAGE_MAX_BY
         if (list.length >= MAX) return reply(ack, { error: 'Odada en fazla 10 yapboz olabilir; önce birini sil.' }); // beklerken dolduysa
         uploads.set(uuid, { buf: data, type });
         image = `/yapboz-img/${uuid}`;
-        ({ w, h } = size);
+        const k = Math.min(1, WORLD_SIDE / Math.max(size.w, size.h));
+        w = Math.round(size.w * k);
+        h = Math.round(size.h * k);
         name = 'Yüklenen resim';
       }
       if (typeof msg.name === 'string' && msg.name.trim()) name = msg.name.trim().slice(0, NAME_MAX);
@@ -222,10 +225,24 @@ function create({ io, getRoom, postSystem, store, IMAGE_TYPES = {}, IMAGE_MAX_BY
       const l = liveOf(p.id);
       const h = l.held.get(g);
       if (h && h.sid !== socket.id) return reply(ack, { error: 'Bu parçayı başkası tutuyor.' });
+      // piece verilirse (tek parça modu) o parça grubundan koparılıp tek başına tutulur.
+      const piece = msg.piece;
+      if (piece !== undefined && (!Number.isInteger(piece) || p.g[piece] !== g)) return reply(ack, { error: 'Bu parça yok.' });
       for (const [og, oh] of [...l.held]) if (oh.sid === socket.id && og !== g) release(c.code, p.id, og);
-      l.held.set(g, { sid: socket.id, name: c.name, at: Date.now() });
-      socket.to(channel(c.code, p.id)).emit('yapboz:held', { id: p.id, g, by: c.name });
-      reply(ack, {});
+      let take = g;
+      if (piece !== undefined) {
+        const changed = Y.detach(p, piece);
+        if (changed.length) {
+          release(c.code, p.id, g);
+          take = piece;
+          socket.to(channel(c.code, p.id)).emit('yapboz:split', { id: p.id, pieces: changed });
+          save(c.code);
+          sendList(c.code);
+        }
+      }
+      l.held.set(take, { sid: socket.id, name: c.name, at: Date.now() });
+      socket.to(channel(c.code, p.id)).emit('yapboz:held', { id: p.id, g: take, by: c.name });
+      reply(ack, piece !== undefined && take !== g ? { g: take } : {});
     });
 
     // Tutulan grup (yoksa null).

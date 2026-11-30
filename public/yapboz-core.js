@@ -5,8 +5,9 @@
 // Yapboz p = { id, name, image, level, w, h, cols, rows, seed, x[], y[], g[], done, by, at }.
 // Dünya koordinatı resim pikselidir: çözülmüş resim (0,0)-(w,h) çerçevesini kaplar, çevresinde her yanda
 // max(w,h)·MARGIN kadar saçılma alanı vardır. x[i], y[i]: i. parçanın kutusunun sol üst köşesi (tam sayı).
-// g[i]: parçanın grubu; birleşen parçalar aynı grupta, birbirine göre çözülmüş konumdadır. Grubun kimliği,
-// içindeki en küçük parça numarası değil, birleşmede küçük olan grup kimliğidir (yalnız eşitlik önemli).
+// g[i]: parçanın grubu; birleşen parçalar aynı grupta birlikte taşınır. Doğru komşular çözülmüş göreli konumda,
+// yanlış birleşenler yalnız yan yana hizalıdır. Grubun kimliği her zaman üyelerinden birinin numarasıdır
+// (birleşmede küçük olan kimlik kalır, koparmada bileşenin en küçük üyesi); yalnız eşitlik önemlidir.
 // Parça i'nin ızgaradaki yeri: sütun i % cols, satır ⌊i / cols⌋. Döndürme yok.
 
 const YAPBOZ = (() => {
@@ -116,8 +117,47 @@ const YAPBOZ = (() => {
     return out;
   }
 
-  // Bırakılan g grubunu, doğru göreli konuma yeterince yakın duran komşu gruplarla birleştirir (tutulanlar hariç).
-  // Birleşmede g grubu kayar, öteki yerinde kalır. Birleşme olduysa son grup kimliği, olmadıysa null.
+  // i ile j (j, i'nin ızgara komşusu) çözülmüş resimdeki gibi duruyor mu (aynı grupta, tam doğru göreli yerde).
+  function correct(p, i, j) {
+    if (p.g[i] !== p.g[j]) return false;
+    const hi = home(p, i);
+    const hj = home(p, j);
+    return p.x[j] - p.x[i] === hj.x - hi.x && p.y[j] - p.y[i] === hj.y - hi.y;
+  }
+
+  const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
+  // i, j'nin (dc, dr) yönündeki yanına konunca j'ye göre olması gereken fark. Gerçek komşuysa çözülmüş resimdeki fark,
+  // değilse yuvarlanmış parça boyu (yanlış birleşme: parça yine yan yana hizalanır).
+  function offset(p, i, j, dc, dr) {
+    const cj = j % p.cols;
+    const real = cj + dc >= 0 && cj + dc < p.cols && j + dc + dr * p.cols === i;
+    if (real) {
+      const hi = home(p, i);
+      const hj = home(p, j);
+      return { dx: hi.x - hj.x, dy: hi.y - hj.y, real };
+    }
+    const { pw, ph } = size(p);
+    return { dx: dc * Math.round(pw), dy: dr * Math.round(ph), real };
+  }
+
+  // g grubu (dx, dy) kaydırılınca gj grubundaki bir parçayla aynı hücreye düşüyor mu.
+  function overlaps(p, g, gj, dx, dy) {
+    const { pw, ph } = size(p);
+    const a = members(p, g);
+    const b = members(p, gj);
+    for (const i of a) {
+      const x = p.x[i] + dx;
+      const y = p.y[i] + dy;
+      for (const j of b) if (Math.abs(x - p.x[j]) < pw / 2 && Math.abs(y - p.y[j]) < ph / 2) return true;
+    }
+    return false;
+  }
+
+  // Bırakılan g grubunu, yanına hizalı (tolerans içinde) duran gruplarla birleştirir (tutulanlar hariç). Doğru komşu
+  // önce aranır; yoksa komşusu olmayan parçanın yanına da yapışılır (yanlış birleşme, ilerlemeye sayılmaz).
+  // Birleşmede g grubu kayar, öteki yerinde kalır; birleşmiş parçalar aynı hücreye düşmez.
+  // Birleşme olduysa son grup kimliği, olmadıysa null.
   function snap(p, g, held) {
     const { pw, ph } = size(p);
     const tol = SNAP * Math.min(pw, ph);
@@ -125,30 +165,61 @@ const YAPBOZ = (() => {
     let again = true;
     while (again) {
       again = false;
+      let best = null;
       for (const i of members(p, g)) {
-        for (const j of neighbors(p, i)) {
+        for (let j = 0; j < p.g.length; j++) {
           const gj = p.g[j];
           if (gj === g || held.has(gj)) continue;
-          const hi = home(p, i);
-          const hj = home(p, j);
-          const ex = p.x[j] + hi.x - hj.x;
-          const ey = p.y[j] + hi.y - hj.y;
-          if (Math.abs(p.x[i] - ex) > tol || Math.abs(p.y[i] - ey) > tol) continue;
-          const dx = ex - p.x[i];
-          const dy = ey - p.y[i];
-          const id = Math.min(g, gj);
-          for (let k = 0; k < p.g.length; k++) {
-            if (p.g[k] === g) { p.x[k] += dx; p.y[k] += dy; p.g[k] = id; } else if (p.g[k] === gj) p.g[k] = id;
+          for (const [dc, dr] of DIRS) {
+            const o = offset(p, i, j, dc, dr);
+            const ex = p.x[j] + o.dx;
+            const ey = p.y[j] + o.dy;
+            const err = Math.abs(p.x[i] - ex) + Math.abs(p.y[i] - ey);
+            if (Math.abs(p.x[i] - ex) > tol || Math.abs(p.y[i] - ey) > tol) continue;
+            const rank = (o.real ? 0 : 1e9) + err;
+            if (best && best.rank <= rank) continue;
+            if (overlaps(p, g, gj, ex - p.x[i], ey - p.y[i])) continue;
+            best = { rank, gj, dx: ex - p.x[i], dy: ey - p.y[i] };
           }
-          g = id;
-          merged = true;
-          again = true;
-          break;
         }
-        if (again) break;
       }
+      if (!best) break;
+      const id = Math.min(g, best.gj);
+      for (let k = 0; k < p.g.length; k++) {
+        if (p.g[k] === g) { p.x[k] += best.dx; p.y[k] += best.dy; p.g[k] = id; } else if (p.g[k] === best.gj) p.g[k] = id;
+      }
+      g = id;
+      merged = true;
+      again = true;
     }
     return merged ? g : null;
+  }
+
+  // i parçasını grubundan koparır: i tek başına kendi grubu olur (kimliği i), kalanlar yan yana durma bağına göre
+  // bileşenlere ayrılır, her bileşenin kimliği en küçük üyesidir. Değişen parçalar [[i, g], ...] (tek parçalıysa []).
+  function detach(p, i) {
+    const g = p.g[i];
+    const rest = members(p, g).filter((k) => k !== i);
+    if (!rest.length) return [];
+    const { pw, ph } = size(p);
+    const touch = (a, b) => {
+      const dx = Math.abs(p.x[a] - p.x[b]);
+      const dy = Math.abs(p.y[a] - p.y[b]);
+      return (Math.abs(dx - pw) <= 2 && dy <= 2) || (Math.abs(dy - ph) <= 2 && dx <= 2);
+    };
+    p.g[i] = i;
+    const seen = new Set();
+    for (const s of rest) {
+      if (seen.has(s)) continue;
+      const comp = [s];
+      seen.add(s);
+      for (let k = 0; k < comp.length; k++) {
+        for (const t of rest) if (!seen.has(t) && touch(comp[k], t)) { seen.add(t); comp.push(t); }
+      }
+      const id = Math.min(...comp);
+      for (const k of comp) p.g[k] = id;
+    }
+    return [i, ...rest].map((k) => [k, p.g[k]]);
   }
 
   function progress(p) {
@@ -156,15 +227,16 @@ const YAPBOZ = (() => {
     const total = 2 * cols * rows - cols - rows;
     let joined = 0;
     for (let i = 0; i < p.g.length; i++) {
-      if (i % cols < cols - 1 && p.g[i] === p.g[i + 1]) joined++;
-      if (i + cols < p.g.length && p.g[i] === p.g[i + cols]) joined++;
+      if (i % cols < cols - 1 && correct(p, i, i + 1)) joined++;
+      if (i + cols < p.g.length && correct(p, i, i + cols)) joined++;
     }
     // İlk birleşme en az %1, %100 yalnız bitince görünür.
     if (joined === total) return 100;
     return Math.min(99, Math.max(joined ? 1 : 0, Math.round((joined * 100) / total)));
   }
 
-  const done = (p) => p.g.every((g) => g === p.g[0]);
+  // Bitti: her komşu çift doğru yerinde birleşmiş (yanlış birleşmiş tek grup bitmiş sayılmaz).
+  const done = (p) => progress(p) === 100;
 
   const KEYS = ['id', 'name', 'image', 'level', 'w', 'h', 'cols', 'rows', 'seed', 'x', 'y', 'g', 'done', 'by', 'at'];
   const encode = (p) => Object.fromEntries(KEYS.map((k) => [k, Array.isArray(p[k]) ? [...p[k]] : p[k]]));
@@ -186,7 +258,7 @@ const YAPBOZ = (() => {
     return p;
   }
 
-  return { LEVELS, SNAP, MARGIN, grid, edges, bounds, home, scatter, members, moveGroup, neighbors, snap, progress, done, encode, decode };
+  return { LEVELS, SNAP, MARGIN, grid, edges, bounds, home, scatter, members, moveGroup, neighbors, snap, detach, correct, progress, done, encode, decode };
 })();
 
 if (typeof module !== 'undefined') module.exports = YAPBOZ;

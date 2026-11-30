@@ -107,6 +107,7 @@ const ONERI_PER_USER = 20;      // bir kişinin bekleyen en fazla önerisi
 const ONERI_COOLDOWN = 20000;   // ms
 const ONERI_REFRESH = 60000;    // ms; kayıttaki durum değişiklikleri bu aralıkla okunur
 const IMAGE_MAX_BYTES = 3 * 1024 * 1024; // istemci zaten küçültüp gönderir
+const YAPBOZ_MAX_BYTES = 6 * 1024 * 1024; // yapboz resmi (uzun kenar 4000 px'e kadar, keskin parça için)
 const IMAGE_COOLDOWN = 2000; // ms
 // Dosyanın ilk baytlarıyla gerçekten resim olduğunu doğrularız (uzantıya/türe güvenmeyiz).
 const IMAGE_TYPES = {
@@ -399,7 +400,7 @@ app.get('/status', (req, res) => {
 });
 
 const server = http.createServer(app);
-const io = new Server(server, { maxHttpBufferSize: IMAGE_MAX_BYTES + 64 * 1024 });
+const io = new Server(server, { maxHttpBufferSize: Math.max(IMAGE_MAX_BYTES, YAPBOZ_MAX_BYTES) + 64 * 1024 });
 
 // oda kodu -> { users: Map<socketId, {name, muted}>, current, queue, playing, position, updatedAt }
 const rooms = new Map();
@@ -3259,7 +3260,7 @@ const xox = require('./games/xox').create({ io, rooms, getRoom, postSystem, rand
 // Dört Taş: games/dorttas.js
 const dorttas = require('./games/dorttas').create({ io, rooms, getRoom, postSystem, rand, BOT, onDone: (game) => boards.duelDone('dorttas', game) });
 // Duvar: games/duvar.js (kurallar public/duvar-core.js)
-const yapboz = require('./games/yapboz').create({ io, getRoom, postSystem, store, IMAGE_TYPES, IMAGE_MAX_BYTES }); // Yapboz (ortak, kalıcı)
+const yapboz = require('./games/yapboz').create({ io, getRoom, postSystem, store, IMAGE_TYPES, IMAGE_MAX_BYTES: YAPBOZ_MAX_BYTES }); // Yapboz (ortak, kalıcı)
 const duvar = require('./games/duvar').create({ io, rooms, getRoom, postSystem, rand, BOT, onDone: (game) => boards.duelDone('duvar', game) });
 // Beş Harf (günlük kelime): games/besharf.js
 const besharf = require('./games/besharf').create({ io, getRoom, postSystem, BOT, store, SHARED, JOINED });
