@@ -7,6 +7,9 @@ FROM node:22-alpine
 ENV NODE_ENV=production PORT=3030
 WORKDIR /app
 
+# ffmpeg: yüklenen yüksek bit hızlı videoların 720p kopyası (videos.js). Alpine paketi, imza denetimli.
+RUN apk add --no-cache ffmpeg
+
 COPY package.json package-lock.json ./
 # --ignore-scripts: bağımlılıkların kurulum betikleri kurulum sırasında çalışmaz (express ve socket.io ağacında
 # kurulum betiği olan paket yok: package-lock.json'da hasInstallScript yok).

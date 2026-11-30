@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sesli Oda</title>
   <!-- Dil: İngilizce seçiliyse sözlüğü sayfa çizilmeden yükler (public/i18n.js) -->
-  <script src="/i18n.js?v=video2"></script>
+  <script src="/i18n.js?v=video3"></script>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <meta name="theme-color" content="#0E0F13">
   <!-- Tema: varsayılan tema baştan bağlıdır (ilk boyama temalı); Theme.apply (theme.js) bu bağlantıyı değiştirir. -->
   <link id="theme-css" rel="stylesheet" href="/themes/gece.css" data-theme="gece">
   <link rel="stylesheet" href="/css/base.css">
-  <link rel="stylesheet" href="/css/shell.css?v=173">
+  <link rel="stylesheet" href="/css/shell.css?v=174">
   <link rel="stylesheet" href="/css/games.css?v=yapboz3">
   <link rel="preload" href="/vendor/fonts/nunito/Nunito-wght.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/vendor/fonts/geist/Geist-wght.woff2" as="font" type="font/woff2" crossorigin>
@@ -574,6 +574,8 @@
             <label class="vol" title="Müzik sesi (sadece sende)"><svg class="ic"><use href="#i-volume"></use></svg>
               <input id="music-vol" class="range" type="range" min="0" max="100" value="70" aria-label="Müzik sesi">
             </label>
+            <button id="cinema-btn" class="ctl" title="Sinema modu: video tam ekran (Esc ile çık)" aria-label="Sinema modu" aria-pressed="false"><svg class="ic"><use href="#i-expand"></use></svg></button>
+            <button id="cinema-chat-btn" class="ctl" title="Sinema modu + sohbet: video tam ekran, sağda sohbet (Esc ile çık)" aria-label="Sinema modu ve sohbet" aria-pressed="false"><svg class="ic"><use href="#i-message"></use></svg></button>
           </div>
           <div class="tool-row">
             <div id="now-reactions" class="reactions"></div>
@@ -1724,7 +1726,7 @@
   <script src="/theme.js?v=kis10"></script>
   <script src="/dev.js"></script>
   <script src="/sfx.js"></script>
-  <script src="/app.js?v=video2"></script>
+  <script src="/app.js?v=video3"></script>
   <script src="/hedef.js?v=i18n"></script>
   <script src="/takimada-kurallar.js?v=3d"></script>
   <script src="/yedikapi-kurallar.js?v=3d"></script>

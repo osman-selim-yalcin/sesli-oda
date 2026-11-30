@@ -284,6 +284,19 @@ function videosInUse() {
 }
 // Oda başına yüklenen videolar listesi; dosya eklenince/silinince odaya gönderilir.
 videos.setOnChange((code) => io.to(code).emit('videos', videos.list(code)));
+// 720p kopya hazır olunca çalan/sıradaki öğelerin kaynakları güncellenir; "otomatik" kalitedekiler ona geçer.
+videos.setOnTranscoded((id) => {
+  for (const room of rooms.values()) {
+    let changed = false;
+    for (const item of [room.current, ...room.queue]) {
+      if (item?.videoId === `f:${id}`) {
+        Object.assign(item, videos.item(id));
+        changed = true;
+      }
+    }
+    if (changed) broadcastMedia(room.code);
+  }
+});
 setInterval(() => videos.sweep(videosInUse()).catch((err) => console.warn('video temizliği', err.message)), 10 * 60 * 1000).unref();
 
 app.get('/config', async (req, res) => {

@@ -944,4 +944,8 @@ I18N.add({
   "{0} gün kaldı": "{0} days left",
   "{0} saat kaldı": "{0} hours left",
   "\"{0}\" silinsin mi?": "Delete \"{0}\"?",
+  "Sinema modu: video tam ekran (Esc ile çık)": "Cinema mode: full-screen video (Esc to exit)",
+  "Sinema modu": "Cinema mode",
+  "Sinema modu + sohbet: video tam ekran, sağda sohbet (Esc ile çık)": "Cinema mode + chat: full-screen video with chat on the right (Esc to exit)",
+  "Sinema modu ve sohbet": "Cinema mode and chat",
 });

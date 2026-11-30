@@ -1351,6 +1351,7 @@ function setActive(el, on) {
 
 function renderFrame() {
   const page = pageNow();
+  if (cinema && page !== 'room') setCinema(null);
   const screen = $('room-screen');
   screen.dataset.page = page;
   screen.dataset.pane = pane;
@@ -6202,6 +6203,11 @@ function applyMedia() {
   const state = P().getPlayerState();
   // Oynat/durdur/sar komutu (updatedAt değişir) herkesi hizalar; beğeni, sıra değişikliği gibi yayınlarda dosya
   // videoları atlamaz (kaymayı düzenli kontrol hızla kapatır).
+  // Sunucu 720p kopyayı sonradan ekleyebilir: kaynak listesi güncellenir, kaliteye göre kaldığı yerden geçilir.
+  if (isX(cur.videoId) && xVideo) {
+    xItem = cur;
+    xPlayer.applySource();
+  }
   const command = media.updatedAt !== appliedUpdate;
   appliedUpdate = media.updatedAt;
   const limit = isX(cur.videoId) && !command ? FILE_SEEK_LIMIT : DRIFT_LIMIT;
@@ -6826,6 +6832,55 @@ function setVideoLibrary(list) {
 socket.on('videos', setVideoLibrary);
 
 $('video-upload-btn').onclick = () => $('video-file').click();
+
+// ---------- Sinema modları ----------
+// "cinema": video tam ekran; "cinema-chat": video tam ekran + sağda sohbet. Sayfa tam ekrana alınır (desteklemeyen
+// telefonda yalnız düzen ekranı kaplar); Esc, tam ekrandan çıkış ya da aynı düğme moddan çıkarır.
+let cinema = null;
+let cinemaTimer = null;
+
+function showCinemaControls() {
+  const layout = document.querySelector('.room-layout');
+  layout.classList.add('controls-on');
+  clearTimeout(cinemaTimer);
+  cinemaTimer = setTimeout(() => layout.classList.remove('controls-on'), 2500);
+}
+
+function setCinema(mode) {
+  if (mode && pageNow() !== 'room') mode = null;
+  cinema = mode;
+  const layout = document.querySelector('.room-layout');
+  layout.classList.toggle('cinema', mode === 'cinema');
+  layout.classList.toggle('cinema-chat', mode === 'cinema-chat');
+  $('cinema-btn').setAttribute('aria-pressed', String(mode === 'cinema'));
+  $('cinema-chat-btn').setAttribute('aria-pressed', String(mode === 'cinema-chat'));
+  if (mode === 'cinema-chat' && pane !== 'chat') {
+    pane = 'chat';
+    renderFrame();
+  }
+  if (mode && !document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {});
+  if (!mode && document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+  if (mode) showCinemaControls();
+  else layout.classList.remove('controls-on');
+}
+
+$('cinema-btn').onclick = () => setCinema(cinema === 'cinema' ? null : 'cinema');
+$('cinema-chat-btn').onclick = () => setCinema(cinema === 'cinema-chat' ? null : 'cinema-chat');
+// Tam ekrandan (Esc, tarayıcı düğmesi) çıkılınca mod da kapanır. Olay kaçarsa boyut değişiminde yakalanır.
+let cinemaWasFull = false;
+const cinemaFullCheck = () => {
+  if (document.fullscreenElement) cinemaWasFull = true;
+  else if (cinema && cinemaWasFull) setCinema(null);
+  if (!cinema) cinemaWasFull = false;
+};
+document.addEventListener('fullscreenchange', cinemaFullCheck);
+window.addEventListener('resize', cinemaFullCheck);
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && cinema && !document.fullscreenElement) setCinema(null);
+});
+for (const ev of ['mousemove', 'pointerdown', 'touchstart']) {
+  document.querySelector('.room-layout').addEventListener(ev, () => cinema && showCinemaControls(), { passive: true });
+}
 $('video-file').onchange = () => $('video-file').files[0] && uploadVideo($('video-file').files[0]);
 $('video-cancel').onclick = () => {
   if (!videoUploading) return;

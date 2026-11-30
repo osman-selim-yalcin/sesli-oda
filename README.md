@@ -68,7 +68,7 @@ Derleme adımı yok; `public/` içindeki dosyalar olduğu gibi sunulur.
 | `rooms.js` | Oda kayıtları, oda istekleri, şifreli odaların üyeleri, tema listesi (`THEMES`) |
 | `merge.js` | Oda birleştirme (yalnız hafızada) |
 | `games/` | Daktilo, hedef sayı, gizli kural, mantık tablosu oyunlarının sunucu tarafı |
-| `videos.js` | Yüklenen video dosyaları: parça parça yükleme, oynatma (aralık istekleri), 3 günlük silme, oda başına liste, disk bütçesi |
+| `videos.js` | Yüklenen video dosyaları: parça parça yükleme, oynatma (aralık istekleri), yüksek bit hızlılara arka planda 720p kopya (ffmpeg), 3 günlük silme, oda başına liste, disk bütçesi |
 | `store.js` | Supabase'e kalıcı kayıt (geçmiş, efektler, tier listler, skor tabloları) |
 | `accounts.js` | Hesaplar, oturumlar, profil resimleri, site yöneticileri (`ADMINS`) |
 | `clientip.js` | Ziyaretçinin gerçek adresi (deneme sınırları için; `CLIENT_IP_HEADER`) |
