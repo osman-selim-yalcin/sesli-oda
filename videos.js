@@ -8,8 +8,10 @@ const path = require('path');
 const crypto = require('crypto');
 
 const DIR = process.env.VIDEO_DIR || path.join(__dirname, 'data', 'videos');
-const MAX_BYTES = (Number(process.env.VIDEO_MAX_MB) || 2048) * 1024 * 1024;
 const TOTAL_BYTES = (Number(process.env.VIDEO_TOTAL_GB) || 10) * 1024 ** 3;
+const MAX_BYTES = Math.min((Number(process.env.VIDEO_MAX_MB) || 2048) * 1024 * 1024, TOTAL_BYTES);
+// The disk is shared with other services: an upload is refused if it would leave less than this free.
+const DISK_RESERVE = (Number(process.env.VIDEO_DISK_RESERVE_GB) || 1) * 1024 ** 3;
 const TTL = (Number(process.env.VIDEO_TTL_HOURS) || 24) * 3600 * 1000;
 const CHUNK = 8 * 1024 * 1024;
 const STALE_UPLOAD = 10 * 60 * 1000; // an upload with no chunk for this long is dropped
@@ -94,6 +96,10 @@ async function begin({ owner, name, size, type }, inUse) {
   const oldest = [...files.values()].filter((f) => !inUse.has(f.id)).sort((a, b) => a.createdAt - b.createdAt);
   while (usedBytes() + size > TOTAL_BYTES && oldest.length) await removeFile(oldest.shift().id);
   if (usedBytes() + size > TOTAL_BYTES) return { error: 'Sunucuda yer kalmadı; biraz sonra tekrar dene.' };
+  try {
+    const st = await fsp.statfs(DIR);
+    if (st.bavail * st.bsize - size < DISK_RESERVE) return { error: 'Sunucuda yer kalmadı; biraz sonra tekrar dene.' };
+  } catch {}
   const id = crypto.randomUUID();
   const token = crypto.randomBytes(24).toString('hex');
   const title = String(name || '').replace(/\.[^.]{1,5}$/, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) || 'Video';

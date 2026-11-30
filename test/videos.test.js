@@ -48,9 +48,9 @@ async function upload(s, buf, name = 'Tatil_videosu.mp4') {
   return { ...(await ack(s, 'video:finish', { id: b.id, token: b.token, thumb }, 10000)), id: b.id };
 }
 
-test('config tells the client the upload limit', async () => {
+test('config tells the client the upload limit (never above the total budget)', async () => {
   const config = await (await fetch(`${srv.url}/config`)).json();
-  assert.equal(config.videoUpload, 2048 * 1024 * 1024);
+  assert.ok(Math.abs(config.videoUpload - file.length * 1.5) < 2, String(config.videoUpload));
 });
 
 test('bad requests are refused', async () => {
