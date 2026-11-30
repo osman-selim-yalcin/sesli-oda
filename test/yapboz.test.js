@@ -105,14 +105,31 @@ const besideOf = (p, i, j, dc, dr, err = 0) => { p.x[i] = p.x[j] + dc * Math.rou
 test('Yapboz yanlış birleşme: komşusu olmayan parça yanına hizalı bırakılınca yapışır ama ilerleme saymaz', () => {
   const p = make('kolay');
   p.x[0] = 0 - 400; p.y[0] = -300;
-  besideOf(p, 5, 0, 1, 0, 4); // 5, 0'ın komşusu değil
-  const g = Y.snap(p, 5, new Set());
+  // ilk satırdan, 0'ın komşusu olmayan ve sol kenarı 0'ın sağ kenarına geçen bir parça
+  const k = [...Array(p.cols).keys()].slice(2).find((i) => Y.fits(p, i, 0, 1, 0));
+  assert.ok(k, 'geçen parça var');
+  besideOf(p, k, 0, 1, 0, 4);
+  const g = Y.snap(p, k, new Set());
   assert.equal(g, 0);
-  assert.equal(p.g[5], 0);
-  assert.equal(p.x[5] - p.x[0], Math.round(pw(p)), 'hizalandı');
-  assert.equal(p.y[5], p.y[0]);
+  assert.equal(p.g[k], 0);
+  assert.equal(p.x[k] - p.x[0], Math.round(pw(p)), 'hizalandı');
+  assert.equal(p.y[k], p.y[0]);
   assert.equal(Y.progress(p), 0);
   assert.equal(Y.done(p), false);
+});
+
+test('Yapboz yanlış birleşme: girinti-çıkıntı uymazsa (çıkıntıya çıkıntı ya da düz kenar) yapışmaz', () => {
+  const p = make('kolay');
+  p.x[0] = -400; p.y[0] = -300;
+  const bad = [...Array(p.cols).keys()].slice(2).find((i) => !Y.fits(p, i, 0, 1, 0));
+  assert.ok(bad, 'uymayan parça var');
+  besideOf(p, bad, 0, 1, 0, 3);
+  assert.equal(Y.snap(p, bad, new Set()), null, 'çıkıntı çıkıntıya');
+  const flat = p.cols * 2; // ilk sütun: sol kenarı düz
+  besideOf(p, flat, 0, 1, 0, 3);
+  assert.equal(Y.snap(p, flat, new Set()), null, 'düz kenar');
+  assert.equal(Y.fits(p, 1, 0, 1, 0), true, 'doğru komşu her zaman geçer');
+  assert.equal(Y.fits(p, p.cols, 0, 0, 1), true);
 });
 
 test('Yapboz yanlış birleşme: dolu hücreye yapışılmaz, doğru komşu yanlıştan önce gelir', () => {
