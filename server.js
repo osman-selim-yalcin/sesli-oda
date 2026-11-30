@@ -10,6 +10,7 @@ try {
   process.loadEnvFile();
 } catch {}
 const store = require('./store');
+const videos = require('./videos'); // yüklenen video dosyaları (parça parça yükleme, oynatma, silme)
 const { clientKey } = require('./clientip'); // deneme sınırı anahtarı: gerçek adres (CLIENT_IP_HEADER), IPv6'da /64
 const accounts = require('./accounts');
 const roomStore = require('./rooms'); // oda kayıtları (canlı durum aşağıdaki rooms haritasında)
@@ -26,6 +27,7 @@ const LOBBY = '@lobby';    // Socket.IO odası: oda listesinde bekleyen (hello d
 const RADIO_COOLDOWN = 1000; // ms; bir kişi radyoyu bu sıklıktan fazla değiştiremez
 const VIDEO_ID = /^[\w-]{11}$/;
 const TWEET_ID = /^x:(\d{1,25})$/; // X (Twitter) postu; videoId olarak "x:<post no>" tutulur
+const FILE_ID = /^f:([0-9a-f-]{36})$/; // yüklenen video dosyası; videoId olarak "f:<dosya no>" tutulur
 const SFX_IDS = new Set(['clap', 'rimshot', 'ding', 'sad', 'tada', 'boom']);
 const SFX_COOLDOWN = 600; // ms; efekt spam'ini engeller
 const CUSTOM_SFX_MAX = 12;               // odadaki en fazla özel efekt; dolunca en eski silinir
@@ -264,6 +266,24 @@ async function cloudflareTurn() {
   return cfTurn.iceServers;
 }
 
+// Yüklenen videolar: parçalar PUT ile gelir (her biri 8 MB; Cloudflare tek istekte 100 MB'tan fazlasını almaz),
+// izleyiciler dosyayı aralık istekleriyle çeker (sarma için).
+app.put('/video-upload/:id/:index', videos.chunkHandler);
+app.get('/video-file/:name', videos.serveHandler);
+
+// Odalarda çalan ya da sırada bekleyen yüklenmiş videolar silinmez.
+function videosInUse() {
+  const ids = new Set();
+  for (const room of rooms.values()) {
+    for (const item of [room.current, ...room.queue]) {
+      const id = item?.videoId?.match(FILE_ID)?.[1];
+      if (id) ids.add(id);
+    }
+  }
+  return ids;
+}
+setInterval(() => videos.sweep(videosInUse()).catch((err) => console.warn('video temizliği', err.message)), 10 * 60 * 1000).unref();
+
 app.get('/config', async (req, res) => {
   const iceServers = [...STUN];
   if (process.env.CF_TURN_KEY_ID && process.env.CF_TURN_API_TOKEN) {
@@ -280,7 +300,7 @@ app.get('/config', async (req, res) => {
       credential: process.env.TURN_CREDENTIAL,
     });
   }
-  res.json({ iceServers, search: Boolean(process.env.YT_API_KEY) });
+  res.json({ iceServers, search: Boolean(process.env.YT_API_KEY), videoUpload: videos.enabled() ? videos.maxBytes : 0 });
 });
 
 // Sohbet fotoğrafları: sadece hafızada; mesaj sohbet geçmişinden düşünce ya da oda boşalınca silinir.
@@ -1480,16 +1500,50 @@ io.on('connection', (socket) => {
     io.to(code).emit('sfx:list', customSfxList(getRoom(code)));
   });
 
+  // Video dosyası yükleme: begin yer ayırır ve bir anahtar verir, parçalar HTTP ile gelir, finish sıraya ekler.
+  socket.on('video:begin', async ({ name, size, type } = {}, ack) => {
+    if (typeof ack !== 'function') return;
+    if (!code) return ack({ error: 'Odada değilsin.' });
+    if (silenced()) return ack({ error: 'Susturuldun; susturman kalkana kadar video yükleyemezsin.' });
+    ack(await videos.begin({ owner: socket.id, name, size, type }, videosInUse()));
+  });
+
+  socket.on('video:finish', async ({ id, token, thumb } = {}, ack) => {
+    if (typeof ack !== 'function') return;
+    if (!code) {
+      await videos.abort(id, socket.id);
+      return ack({ error: 'Odada değilsin.' });
+    }
+    const roomCode = code;
+    const res = await videos.finish({ id, token, owner: socket.id, thumb });
+    if (res.error) return ack(res);
+    if (!rooms.has(roomCode) || !getRoom(roomCode).users.has(socket.id)) return ack({ error: 'Odadan çıktın; video eklenmedi.' });
+    const room = getRoom(roomCode);
+    const by = room.users.get(socket.id).name;
+    const item = { id: nextItemId++, videoId: `f:${id}`, ...videos.item(id), by, likes: new Map(), dislikes: new Map(), reactions: new Map() };
+    if (room.current) room.queue.push(item);
+    else setCurrent(room, item);
+    io.to(roomCode).emit('notice', `${by} ekledi: ${item.title}`);
+    broadcastMedia(roomCode);
+    ack({});
+  });
+
+  socket.on('video:abort', (id) => typeof id === 'string' && videos.abort(id, socket.id));
+
   socket.on('media:add', async (videoId) => {
     if (!code || typeof videoId !== 'string') return;
     const tweetId = videoId.match(TWEET_ID)?.[1];
-    if (!tweetId && !VIDEO_ID.test(videoId)) return;
+    const fileId = videoId.match(FILE_ID)?.[1];
+    if (!tweetId && !fileId && !VIDEO_ID.test(videoId)) return;
     const roomCode = code;
     const by = getRoom(roomCode).users.get(socket.id).name;
     let info;
     if (tweetId) {
       info = await fetchTweet(tweetId);
       if (!info) return socket.emit('notice', 'Bu X postunda oynatılabilir video bulunamadı.');
+    } else if (fileId) {
+      info = videos.item(fileId);
+      if (!info) return socket.emit('notice', 'Bu video dosyası artık sunucuda yok (yüklenen videolar 24 saat sonra silinir).');
     } else {
       info = { title: (await fetchTitle(videoId)) || videoId };
     }
@@ -2229,6 +2283,7 @@ io.on('connection', (socket) => {
   bindModEvents(socket);
 
   socket.on('disconnect', () => {
+    videos.abortOwner(socket.id);
     leaveRoom(socket, { grace: true });
     unbindAccount(socket);
   });
@@ -3609,7 +3664,7 @@ for (const signal of ['SIGTERM', 'SIGINT']) {
   });
 }
 
-loadSaved().then(() => {
+Promise.all([loadSaved(), videos.init()]).then(() => {
   loadRadio().catch(() => {}); // harita açılmadan önce hazır olsun
   server.listen(PORT, () => {
     console.log(`Sesli Oda çalışıyor: http://localhost:${PORT}`);

@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sesli Oda</title>
   <!-- Dil: İngilizce seçiliyse sözlüğü sayfa çizilmeden yükler (public/i18n.js) -->
-  <script src="/i18n.js?v=yapboz4"></script>
+  <script src="/i18n.js?v=video1"></script>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <meta name="theme-color" content="#0E0F13">
   <!-- Tema: varsayılan tema baştan bağlıdır (ilk boyama temalı); Theme.apply (theme.js) bu bağlantıyı değiştirir. -->
   <link id="theme-css" rel="stylesheet" href="/themes/gece.css" data-theme="gece">
   <link rel="stylesheet" href="/css/base.css">
-  <link rel="stylesheet" href="/css/shell.css?v=171">
+  <link rel="stylesheet" href="/css/shell.css?v=172">
   <link rel="stylesheet" href="/css/games.css?v=yapboz3">
   <link rel="preload" href="/vendor/fonts/nunito/Nunito-wght.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/vendor/fonts/geist/Geist-wght.woff2" as="font" type="font/woff2" crossorigin>
@@ -1565,6 +1565,15 @@
               <input id="yt-url" placeholder="Şarkı ara ya da YouTube linki yapıştır…" autocomplete="off" aria-label="Şarkı ara ya da link yapıştır">
               <button type="submit" class="btn btn-primary">Ara / Ekle</button>
             </form>
+            <div id="video-upload" class="video-upload" hidden>
+              <button id="video-upload-btn" type="button" class="btn btn-sm"><svg class="ic"><use href="#i-upload"></use></svg>Bilgisayardan video yükle</button>
+              <input id="video-file" type="file" accept="video/mp4,video/webm,video/quicktime,video/x-matroska,.mp4,.m4v,.mov,.webm,.mkv" hidden>
+              <div id="video-progress" class="video-progress" hidden>
+                <progress id="video-progress-bar" max="1" value="0"></progress>
+                <span id="video-progress-text" class="caption"></span>
+                <button id="video-cancel" type="button" class="btn btn-sm">İptal</button>
+              </div>
+            </div>
             <div id="search-box" class="search-box" hidden>
               <div class="search-head">
                 <span id="search-label" class="muted small"></span>
@@ -1573,7 +1582,7 @@
               <ol id="search-results" class="queue"></ol>
             </div>
             <ol id="queue" class="queue"></ol>
-            <div id="queue-empty" class="empty"><svg class="ic"><use href="#i-playlist"></use></svg><p class="empty-title">Sıra boş</p><p>Yukarıya bir YouTube ya da X linki yapıştır.</p></div>
+            <div id="queue-empty" class="empty"><svg class="ic"><use href="#i-playlist"></use></svg><p class="empty-title">Sıra boş</p><p>Yukarıya bir YouTube ya da X linki yapıştır ya da bilgisayarından video yükle.</p></div>
           </div>
 
           <div id="history-view" hidden>
@@ -1710,7 +1719,7 @@
   <script src="/theme.js?v=kis10"></script>
   <script src="/dev.js"></script>
   <script src="/sfx.js"></script>
-  <script src="/app.js?v=yapboz3"></script>
+  <script src="/app.js?v=video1"></script>
   <script src="/hedef.js?v=i18n"></script>
   <script src="/takimada-kurallar.js?v=3d"></script>
   <script src="/yedikapi-kurallar.js?v=3d"></script>

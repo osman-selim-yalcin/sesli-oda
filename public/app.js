@@ -97,7 +97,8 @@ function fmtTime(sec) {
 }
 
 const X_HOSTS = /(^|\.)(twitter|x|fxtwitter|vxtwitter|fixupx|fixvx)\.com$/;
-const isX = (videoId) => Boolean(videoId?.startsWith('x:'));
+// X postları (x:) ve yüklenen dosyalar (f:) YouTube oynatıcısında değil, çerçevedeki <video> ile oynar.
+const isX = (videoId) => /^[xf]:/.test(videoId || '');
 
 function parseVideoId(input) {
   input = input.trim();
@@ -5973,7 +5974,8 @@ function xSource(item) {
   const mode = $('audio-only').checked ? '144' : $('quality').value;
   const max = X_MAX_BITRATE[mode] ?? X_MAX_BITRATE.auto;
   const fit = item.sources.filter((s) => s.bitrate <= max);
-  return (fit.at(-1) || item.sources[0]).url;
+  // Mutlak adres: applySource xVideo.src ile karşılaştırır (yüklenen dosyaların adresi göreli gelir).
+  return new URL((fit.at(-1) || item.sources[0]).url, location.href).href;
 }
 
 const xPlayer = {
@@ -6026,7 +6028,7 @@ function onXError() {
     return;
   }
   socket.emit('media:error', { videoId: cur.videoId }, (skipped) => {
-    if (!skipped) toast('Bu X videosu sende oynatılamadı.');
+    if (!skipped) toast(cur.videoId.startsWith('f:') ? 'Bu video sende oynatılamadı.' : 'Bu X videosu sende oynatılamadı.');
   });
 }
 
@@ -6630,6 +6632,141 @@ $('add-form').onsubmit = (e) => {
   searchYouTube(value);
 };
 
+// ---------- Bilgisayardan video yükleme ----------
+// Dosya 8 MB'lık parçalar halinde HTTP ile gider (Cloudflare tek istekte 100 MB'tan fazlasını almaz), sunucu
+// bitince sıraya ekler; herkes dosyayı sunucudan kendisi çeker. Sunucuda video klasörü yoksa düğme görünmez.
+let videoUploadMax = 0;
+let videoUploading = null; // { id, cancelled }
+const VIDEO_TYPES = { mp4: 'video/mp4', m4v: 'video/x-m4v', mov: 'video/quicktime', webm: 'video/webm', mkv: 'video/x-matroska' };
+const VIDEO_PARALLEL = 3;
+
+function setVideoUpload(max) {
+  videoUploadMax = Number(max) || 0;
+  $('video-upload').hidden = !videoUploadMax;
+}
+
+const formatGB = (bytes) => (bytes >= 1024 ** 3 ? `${(bytes / 1024 ** 3).toFixed(1)} GB` : `${Math.round(bytes / 1024 ** 2)} MB`);
+
+// Tarayıcı dosyayı açabiliyor mu bakılır ve %10'undaki kareden küçük bir kapak resmi çıkarılır.
+// Açamıyorsa (ör. tarayıcının çözemediği kodek) null döner; kapak çıkmazsa thumb boş kalır.
+function probeVideo(file) {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const v = document.createElement('video');
+    v.muted = true;
+    v.preload = 'auto';
+    let done = false;
+    const finish = (result) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      v.removeAttribute('src');
+      v.load();
+      URL.revokeObjectURL(url);
+      resolve(result);
+    };
+    const timer = setTimeout(() => finish(v.readyState >= 1 ? { thumb: null } : null), 15000);
+    v.onerror = () => finish(null);
+    v.onloadedmetadata = () => {
+      if (!v.videoWidth) return finish(null);
+      v.currentTime = Math.min(Number.isFinite(v.duration) ? v.duration * 0.1 : 0, 30);
+    };
+    v.onseeked = () => {
+      const scale = Math.min(1, 320 / v.videoWidth);
+      const canvas = Object.assign(document.createElement('canvas'), {
+        width: Math.round(v.videoWidth * scale),
+        height: Math.round(v.videoHeight * scale),
+      });
+      canvas.getContext('2d').drawImage(v, 0, 0, canvas.width, canvas.height);
+      canvas.toBlob(async (blob) => finish({ thumb: blob ? await blob.arrayBuffer() : null }), 'image/jpeg', 0.75);
+    };
+    v.src = url;
+  });
+}
+
+function showVideoProgress(text, fraction) {
+  $('video-upload-btn').hidden = text != null;
+  $('video-progress').hidden = text == null;
+  if (text == null) return;
+  $('video-progress-text').textContent = text;
+  $('video-progress-bar').value = fraction ?? 0;
+}
+
+async function uploadVideo(file) {
+  if (videoUploading) return;
+  const ext = (file.name.match(/\.([^.]+)$/)?.[1] || '').toLowerCase();
+  const type = Object.values(VIDEO_TYPES).includes(file.type) ? file.type : VIDEO_TYPES[ext];
+  if (!type) return toast('Bu dosya türü desteklenmiyor (mp4, mov, webm, mkv).');
+  if (file.size > videoUploadMax) return toast(`Dosya çok büyük; en fazla ${formatGB(videoUploadMax)}.`);
+  const job = { id: null, cancelled: false };
+  videoUploading = job;
+  try {
+    showVideoProgress('Dosya hazırlanıyor…');
+    const probe = await probeVideo(file);
+    if (job.cancelled) return;
+    if (!probe) return toast('Bu video tarayıcıda açılamadı; mp4 (H.264) ya da webm dene.');
+    const begin = await emitAck(15000, 'video:begin', { name: file.name, size: file.size, type });
+    if (!begin || begin.error) return toast(begin?.error || 'Sunucuya ulaşılamadı.');
+    job.id = begin.id;
+    if (job.cancelled) return socket.emit('video:abort', begin.id);
+    const count = Math.ceil(file.size / begin.chunk);
+    let next = 0;
+    let sent = 0;
+    const started = Date.now();
+    const progress = () => {
+      const secs = (Date.now() - started) / 1000;
+      const speed = sent / Math.max(secs, 0.5);
+      const left = speed > 0 ? Math.round((file.size - sent) / speed) : 0;
+      const eta = left >= 60 ? `${Math.ceil(left / 60)} dk kaldı` : `${left} sn kaldı`;
+      showVideoProgress(`%${Math.floor((sent / file.size) * 100)} · ${eta}`, sent / file.size);
+    };
+    progress();
+    const putChunk = async (index) => {
+      const body = file.slice(index * begin.chunk, Math.min(file.size, (index + 1) * begin.chunk));
+      for (let attempt = 0; ; attempt++) {
+        if (job.cancelled) throw new Error('cancelled');
+        try {
+          const res = await fetch(`/video-upload/${begin.id}/${index}`, { method: 'PUT', headers: { 'x-upload-token': begin.token }, body });
+          if (res.ok) {
+            sent += body.size;
+            return progress();
+          }
+          if (res.status < 500 || attempt >= 3) throw new Error(`http ${res.status}`);
+        } catch (err) {
+          if (job.cancelled || attempt >= 3 || /^http/.test(err.message)) throw err;
+        }
+        await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));
+      }
+    };
+    const worker = async () => {
+      while (next < count) await putChunk(next++);
+    };
+    try {
+      await Promise.all(Array.from({ length: Math.min(VIDEO_PARALLEL, count) }, worker));
+    } catch {
+      const byUser = job.cancelled;
+      job.cancelled = true;
+      socket.emit('video:abort', begin.id);
+      return toast(byUser ? 'Yükleme iptal edildi.' : 'Yükleme yarıda kesildi.');
+    }
+    showVideoProgress('Sıraya ekleniyor…', 1);
+    const res = await emitAck(30000, 'video:finish', { id: begin.id, token: begin.token, thumb: probe.thumb });
+    if (!res || res.error) return toast(res?.error || 'Sunucuya ulaşılamadı.');
+  } finally {
+    if (videoUploading === job) videoUploading = null;
+    showVideoProgress(null);
+    $('video-file').value = '';
+  }
+}
+
+$('video-upload-btn').onclick = () => $('video-file').click();
+$('video-file').onchange = () => $('video-file').files[0] && uploadVideo($('video-file').files[0]);
+$('video-cancel').onclick = () => {
+  if (!videoUploading) return;
+  videoUploading.cancelled = true;
+  if (videoUploading.id) socket.emit('video:abort', videoUploading.id);
+};
+
 // Sunucuda API anahtarı yoksa kutu sadece link kabul eder.
 let searchEnabled = false;
 
@@ -6973,6 +7110,7 @@ async function enterRoom(id, password) {
       const config = await fetch('/config').then((r) => r.json());
       iceServers = config.iceServers;
       setSearchEnabled(config.search);
+      setVideoUpload(config.videoUpload);
     } catch {
       iceServers = [{ urls: 'stun:stun.l.google.com:19302' }];
     }
