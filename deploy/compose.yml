@@ -47,7 +47,8 @@ services:
       start_interval: 2s
       retries: 3
     tmpfs: [/tmp]
-    mem_limit: 512m
+    # 1 GB: yüklenen videoların 720p kopyasını çıkaran ffmpeg (2 iş parçacığı, ~300 MB) uygulamayla aynı konteynerde.
+    mem_limit: 1g
     environment:
       SUPABASE_URL: ${SUPABASE_URL:?/srv/sesli-oda/.env içinde SUPABASE_URL yok (--env-file verildi mi?)}
       SUPABASE_SECRET_KEY: ${SUPABASE_SECRET_KEY:?/srv/sesli-oda/.env içinde SUPABASE_SECRET_KEY yok}

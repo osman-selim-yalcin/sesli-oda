@@ -282,6 +282,21 @@ function videosInUse() {
   }
   return ids;
 }
+// Oda başına yüklenen videolar listesi; dosya eklenince/silinince odaya gönderilir.
+videos.setOnChange((code) => io.to(code).emit('videos', videos.list(code)));
+// 720p kopya hazır olunca çalan/sıradaki öğelerin kaynakları güncellenir; "otomatik" kalitedekiler ona geçer.
+videos.setOnTranscoded((id) => {
+  for (const room of rooms.values()) {
+    let changed = false;
+    for (const item of [room.current, ...room.queue]) {
+      if (item?.videoId === `f:${id}`) {
+        Object.assign(item, videos.item(id));
+        changed = true;
+      }
+    }
+    if (changed) broadcastMedia(room.code);
+  }
+});
 setInterval(() => videos.sweep(videosInUse()).catch((err) => console.warn('video temizliği', err.message)), 10 * 60 * 1000).unref();
 
 app.get('/config', async (req, res) => {
@@ -828,7 +843,7 @@ function enterRoom(socket, account, clientId, roomId, home = roomId) {
   if (pendingHome && pendingHome !== home && !rooms.get(pendingHome) && !merge.partnerOf(pendingHome)) sweepMutes(pendingHome);
   roomsChanged();
   const homeReg = (home !== roomCode && roomStore.get(home)) || reg;
-  return { rejoined, id: socket.id, epoch, room: roomStore.view(reg, account), home: roomStore.view(homeReg, account), modMuted, color, peers, media: mediaState(room), sharer: room.sharer, chat: room.chat, history: room.history, customSfx: customSfxList(room), tierLists: room.tierLists.map(tierListView), timing: timingView(room), dino: room.dino, dinoBoard: room.dinoBoard, bot: room.bot, oneriler: oneriView(), kelimePool: room.kelimePool, kelime: kelimeView(room.kelime, name), memory: memoryView(room.memory), sayi: sayiView(room.sayi, name), hedef: hedef.view(room.hedef, name), hedefBoard: hedef.board(), takimada: room.takimada, yedikapi: kutu.yedikapiView(room.yedikapi, name), yedikapiInventory: true, yorunge: room.yorunge, kural: kural.view(room.kural, name), mantik: mantik.view(room.mantik, name), mantikBoard: boards.mantikBoard(), okumaBoard: boards.okumaBoard(), duelBoards: boards.duelBoards(), daktilo: daktilo.view(room.daktilo), daktiloBoard: daktilo.board(), xox: xox.view(room.xox), dorttas: dorttas.view(room.dorttas), duvar: duvar.view(room.duvar), yapboz: yapboz.summaries(room.code), besharf: besharf.view(name), kart: kartGames.views(room, name), memoryBoard: memoryBoard(room), klotski: { levels: KLOTSKI_LEVELS, board: klotskiBoard(room) }, radio: radioView(room), lobbies: room.lobbies, profiles: accounts.profiles() };
+  return { rejoined, id: socket.id, epoch, room: roomStore.view(reg, account), home: roomStore.view(homeReg, account), modMuted, color, peers, media: mediaState(room), videos: videos.list(room.code), sharer: room.sharer, chat: room.chat, history: room.history, customSfx: customSfxList(room), tierLists: room.tierLists.map(tierListView), timing: timingView(room), dino: room.dino, dinoBoard: room.dinoBoard, bot: room.bot, oneriler: oneriView(), kelimePool: room.kelimePool, kelime: kelimeView(room.kelime, name), memory: memoryView(room.memory), sayi: sayiView(room.sayi, name), hedef: hedef.view(room.hedef, name), hedefBoard: hedef.board(), takimada: room.takimada, yedikapi: kutu.yedikapiView(room.yedikapi, name), yedikapiInventory: true, yorunge: room.yorunge, kural: kural.view(room.kural, name), mantik: mantik.view(room.mantik, name), mantikBoard: boards.mantikBoard(), okumaBoard: boards.okumaBoard(), duelBoards: boards.duelBoards(), daktilo: daktilo.view(room.daktilo), daktiloBoard: daktilo.board(), xox: xox.view(room.xox), dorttas: dorttas.view(room.dorttas), duvar: duvar.view(room.duvar), yapboz: yapboz.summaries(room.code), besharf: besharf.view(name), kart: kartGames.views(room, name), memoryBoard: memoryBoard(room), klotski: { levels: KLOTSKI_LEVELS, board: klotskiBoard(room) }, radio: radioView(room), lobbies: room.lobbies, profiles: accounts.profiles() };
 }
 
 // Soketi bulunduğu odadan çıkarır (soket bağlı kalabilir). grace: sayfa yenilemesi için "ayrıldı"
@@ -1515,7 +1530,8 @@ io.on('connection', (socket) => {
       return ack({ error: 'Odada değilsin.' });
     }
     const roomCode = code;
-    const res = await videos.finish({ id, token, owner: socket.id, thumb });
+    const uploader = getRoom(roomCode).users.get(socket.id);
+    const res = await videos.finish({ id, token, owner: socket.id, thumb, room: roomCode, by: uploader?.name, byKey: uploader?.key });
     if (res.error) return ack(res);
     if (!rooms.has(roomCode) || !getRoom(roomCode).users.has(socket.id)) return ack({ error: 'Odadan çıktın; video eklenmedi.' });
     const room = getRoom(roomCode);
@@ -1530,6 +1546,13 @@ io.on('connection', (socket) => {
 
   socket.on('video:abort', (id) => typeof id === 'string' && videos.abort(id, socket.id));
 
+  socket.on('video:remove', async (id, ack) => {
+    if (typeof ack !== 'function') return;
+    if (!code || typeof id !== 'string') return ack({ error: 'Odada değilsin.' });
+    const user = getRoom(code).users.get(socket.id);
+    ack(await videos.remove(id, { key: user.key, admin: user.admin }, videosInUse()));
+  });
+
   socket.on('media:add', async (videoId) => {
     if (!code || typeof videoId !== 'string') return;
     const tweetId = videoId.match(TWEET_ID)?.[1];
@@ -1543,7 +1566,7 @@ io.on('connection', (socket) => {
       if (!info) return socket.emit('notice', 'Bu X postunda oynatılabilir video bulunamadı.');
     } else if (fileId) {
       info = videos.item(fileId);
-      if (!info) return socket.emit('notice', 'Bu video dosyası artık sunucuda yok (yüklenen videolar 24 saat sonra silinir).');
+      if (!info) return socket.emit('notice', 'Bu video dosyası artık sunucuda yok (yüklenen videolar 3 gün sonra silinir).');
     } else {
       info = { title: (await fetchTitle(videoId)) || videoId };
     }

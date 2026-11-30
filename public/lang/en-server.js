@@ -389,6 +389,9 @@ I18N.add({
   "Bu dosya bir video gibi görünmüyor.": "This file does not look like a video.",
   "Susturuldun; susturman kalkana kadar video yükleyemezsin.": "You are muted; you cannot upload videos until it is lifted.",
   "Odadan çıktın; video eklenmedi.": "You left the room; the video was not added.",
-  "Bu video dosyası artık sunucuda yok (yüklenen videolar 24 saat sonra silinir).": "This video file is no longer on the server (uploaded videos are deleted after 24 hours).",
+  "Bu video dosyası artık sunucuda yok (yüklenen videolar 3 gün sonra silinir).": "This video file is no longer on the server (uploaded videos are deleted after 3 days).",
   "Dosya çok büyük; en fazla {0} GB.": "The file is too large; the limit is {0} GB.",
+  "Video bulunamadı.": "Video not found.",
+  "Bu videoyu yalnız yükleyen silebilir.": "Only the uploader can delete this video.",
+  "Çalan ya da sıradaki video silinemez.": "A playing or queued video cannot be deleted.",
 });

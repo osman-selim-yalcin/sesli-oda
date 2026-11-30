@@ -939,4 +939,13 @@ I18N.add({
   "Yükleme yarıda kesildi.": "The upload was interrupted.",
   "Yükleme iptal edildi.": "The upload was cancelled.",
   "Bu video sende oynatılamadı.": "This video could not be played on your device.",
+  "Bu odaya yüklenen videolar": "Videos uploaded to this room",
+  "Yüklenen videolar 3 gün sonra silinir; çalarken ya da sıradayken silinmez.": "Uploaded videos are deleted after 3 days; not while playing or queued.",
+  "{0} gün kaldı": "{0} days left",
+  "{0} saat kaldı": "{0} hours left",
+  "\"{0}\" silinsin mi?": "Delete \"{0}\"?",
+  "Sinema modu: video tam ekran (Esc ile çık)": "Cinema mode: full-screen video (Esc to exit)",
+  "Sinema modu": "Cinema mode",
+  "Sinema modu + sohbet: video tam ekran, sağda sohbet (Esc ile çık)": "Cinema mode + chat: full-screen video with chat on the right (Esc to exit)",
+  "Sinema modu ve sohbet": "Cinema mode and chat",
 });
