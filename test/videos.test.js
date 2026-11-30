@@ -28,7 +28,8 @@ async function joined(name) {
   sockets.push(s);
   s.media = null;
   s.on('media', (m) => (s.media = m));
-  assert.equal((await ack(s, 'join', { token: s.token, clientId: `v-${name}`, room: 'genel' })).error, undefined);
+  s.joinRes = await ack(s, 'join', { token: s.token, clientId: `v-${name}`, room: 'genel' });
+  assert.equal(s.joinRes.error, undefined);
   return s;
 }
 
@@ -108,4 +109,32 @@ test('files survive a restart; a missing file gives a notice', async () => {
   const notice = new Promise((r) => veli.once('notice', r));
   veli.emit('media:add', 'f:00000000-0000-0000-0000-000000000000');
   assert.match(await notice, /artık sunucuda yok/);
+});
+
+const settle = () => new Promise((r) => setTimeout(r, 200));
+
+test('the room lists its uploads; only the uploader can delete, and not while it is in use', async () => {
+  const ayse = await joined('Ayse');
+  // Empty the player and queue so the earlier upload is no longer in use and can be evicted.
+  for (let i = 0; i < 5 && (ayse.media?.current || ayse.media?.queue?.length); i++) {
+    ayse.emit('media:next');
+    await settle();
+  }
+  const res = await upload(ayse, file, 'Film.mp4');
+  assert.equal(res.error, undefined);
+  await settle();
+  const mehmet = await joined('Mehmet');
+  const v = mehmet.joinRes.videos.find((x) => x.id === res.id);
+  assert.equal(v.by, 'Ayse');
+  assert.equal(v.title, 'Film');
+  assert.ok(Math.abs(v.expiresAt - v.createdAt - 72 * 3600 * 1000) < 1000);
+
+  assert.match((await ack(mehmet, 'video:remove', res.id)).error, /yalnız yükleyen/);
+  assert.match((await ack(ayse, 'video:remove', res.id)).error, /silinemez/); // it is playing
+  ayse.emit('media:next');
+  await settle();
+  const after = new Promise((r) => ayse.once('videos', r));
+  assert.deepEqual(await ack(ayse, 'video:remove', res.id), {});
+  assert.ok(!(await after).some((x) => x.id === res.id));
+  assert.equal((await fetch(`${srv.url}/video-file/${res.id}`)).status, 404);
 });

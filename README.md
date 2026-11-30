@@ -19,7 +19,7 @@ iki oda birleşince 20 kişi (her odadan 10). Site yöneticisi bu sayıya girmez
   çıkmadan yeniden bağlanır.
 - Herkeste aynı anda oynayan YouTube; site içi arama ve oynatma geçmişi
 - Bilgisayardan video yükleme: dosya (mp4, mov, webm, mkv; sunucuda en çok 1 GB) sunucuya yüklenir, sıraya eklenir ve
-  herkeste aynı anda oynar. Yüklenen videolar 24 saat sonra silinir (çalarken ya da sıradayken silinmez).
+  herkeste aynı anda oynar. Odaya yüklenen videolar Sıra sekmesinde listelenir, oradan yeniden eklenebilir; 3 gün sonra silinir (çalarken ya da sıradayken silinmez).
 - Yazılı sohbet, emoji seçici
 - Ses efektleri; herkes kendi efektini de yükleyebilir
 - Ekran paylaşımı (Chrome/Edge'de sekme sesiyle birlikte)
@@ -68,7 +68,7 @@ Derleme adımı yok; `public/` içindeki dosyalar olduğu gibi sunulur.
 | `rooms.js` | Oda kayıtları, oda istekleri, şifreli odaların üyeleri, tema listesi (`THEMES`) |
 | `merge.js` | Oda birleştirme (yalnız hafızada) |
 | `games/` | Daktilo, hedef sayı, gizli kural, mantık tablosu oyunlarının sunucu tarafı |
-| `videos.js` | Yüklenen video dosyaları: parça parça yükleme, oynatma (aralık istekleri), 24 saatlik silme, disk bütçesi |
+| `videos.js` | Yüklenen video dosyaları: parça parça yükleme, oynatma (aralık istekleri), 3 günlük silme, oda başına liste, disk bütçesi |
 | `store.js` | Supabase'e kalıcı kayıt (geçmiş, efektler, tier listler, skor tabloları) |
 | `accounts.js` | Hesaplar, oturumlar, profil resimleri, site yöneticileri (`ADMINS`) |
 | `clientip.js` | Ziyaretçinin gerçek adresi (deneme sınırları için; `CLIENT_IP_HEADER`) |
@@ -473,7 +473,7 @@ bilgisayarda `.env`'de durur; anahtarlar koda yazılmaz. Sunucudaki konteynerde 
 | `CLIENT_IP_HEADER` | Ziyaretçi adresinin okunacağı başlık; tünel arkasında `cf-connecting-ip`. Ayarlı değilse `X-Forwarded-For`'un son değeri (Render). Yalnız uygulamaya o başlığı yazan vekil dışında ulaşılamıyorsa ayarlanır. |
 | `TUNNEL_TOKEN` | Yalnız sunucuda, `tunnel` konteyneri için (Cloudflare Tunnel anahtarı); uygulama konteynerine verilmez. |
 | `VIDEO_DIR` | Yüklenen videoların klasörü (varsayılan `data/videos`; sunucuda `/videos`, compose bağlar). Yazılamıyorsa video yükleme kapalıdır. |
-| `VIDEO_TOTAL_GB`, `VIDEO_MAX_MB`, `VIDEO_TTL_HOURS`, `VIDEO_DISK_RESERVE_GB` | Video klasörünün toplam sınırı (varsayılan 10 GB, sunucuda compose 1 GB verir; dolunca en eski, kimsenin izlemediği videolar silinir), tek dosya sınırı (2048 MB, toplamdan büyük olamaz), saklama süresi (24 saat), diskte boş kalacak en az yer (1 GB; disk başka servislerle ortak). |
+| `VIDEO_TOTAL_GB`, `VIDEO_MAX_MB`, `VIDEO_TTL_HOURS`, `VIDEO_DISK_RESERVE_GB` | Video klasörünün toplam sınırı (varsayılan 10 GB, sunucuda compose 1 GB verir; dolunca en eski, kimsenin izlemediği videolar silinir), tek dosya sınırı (2048 MB, toplamdan büyük olamaz), saklama süresi (72 saat), diskte boş kalacak en az yer (1 GB; disk başka servislerle ortak). |
 | `PORT` | Sunucu portu (varsayılan 3030; Render kendisi verir, konteynerde 3030). |
 
 ## İnternet kullanımı

@@ -803,6 +803,10 @@ button.send .ic { width: 18px; height: 18px; margin-left: -2px; }
 .video-progress { display: flex; align-items: center; gap: var(--space-2); }
 .video-progress progress { flex: 1; min-width: 0; height: 6px; accent-color: var(--accent, currentColor); }
 .video-progress .caption { flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.video-library { margin: 0 0 var(--space-3); }
+.video-library > summary { cursor: pointer; padding: var(--space-1) 0; font-size: var(--text-s, 0.875rem); color: var(--text-2, inherit); }
+.video-library > .queue { margin: var(--space-2) 0; }
+.video-library > .caption { margin: 0; }
 .search-box { margin-bottom: var(--space-4); padding-bottom: var(--space-3); border-bottom: var(--border-w) solid var(--border); }
 .search-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-2); }
 .history-actions { display: grid; justify-items: start; gap: 6px; margin-bottom: var(--space-3); }

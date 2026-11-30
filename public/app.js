@@ -4,6 +4,9 @@ const $ = (id) => document.getElementById(id);
 // Sunucunun verdiği "card-img/..", "img/.." gibi yollar köke göre: sayfa /oyunlar/tier/3 gibi bir adresteyken de doğru yere gider.
 const abs = (url) => (url && !/^([a-z]+:|\/)/i.test(url) ? `/${url}` : url);
 const DRIFT_LIMIT = 1.5;      // saniye; bundan fazla kayınca yeniden hizalanır
+// Dosya videoları (yüklenen, X) uyarlamalı değildir: ileri atlamak inmemiş yere gider, yine bekler, yine geride
+// kalır. Küçük kayma hızlanıp yavaşlayarak kapatılır; yalnız bundan büyüğünde atlanır.
+const FILE_SEEK_LIMIT = 8;
 const VOICE_BITRATE = 32000;  // bps; Opus için konuşma kalitesi yeterli
 const SCREEN_BITRATE = 1000000; // bps; 720p/15fps ekran paylaşımı için yeterli
 
@@ -5888,6 +5891,8 @@ const ytReady = new Promise((resolve) => {
   }, 8000);
 });
 
+let appliedUpdate = null; // oynatıcıya uygulanan son oynat/durdur/sar komutunun zamanı (media.updatedAt)
+
 function expectedPosition() {
   if (!media) return 0;
   if (!media.playing) return media.position;
@@ -5981,6 +5986,7 @@ function xSource(item) {
 const xPlayer = {
   load(item, pos, play) {
     xItem = item;
+    this.setRate(1);
     xVideo.src = xSource(item);
     xVideo.currentTime = pos;
     if (play) this.playVideo();
@@ -6009,8 +6015,12 @@ const xPlayer = {
   seekTo: (pos) => (xVideo.currentTime = pos),
   playVideo: () => xVideo.play().catch(() => {}), // otomatik oynatma engeli: kapak gösterilir
   pauseVideo: () => xVideo.pause(),
+  setRate(rate) {
+    if (xVideo && Math.abs(xVideo.playbackRate - rate) > 0.01) xVideo.playbackRate = rate;
+  },
   stopVideo() {
     xItem = null;
+    this.setRate(1);
     xVideo.pause();
     xVideo.removeAttribute('src');
     xVideo.load();
@@ -6190,8 +6200,13 @@ function applyMedia() {
   }
 
   const state = P().getPlayerState();
+  // Oynat/durdur/sar komutu (updatedAt değişir) herkesi hizalar; beğeni, sıra değişikliği gibi yayınlarda dosya
+  // videoları atlamaz (kaymayı düzenli kontrol hızla kapatır).
+  const command = media.updatedAt !== appliedUpdate;
+  appliedUpdate = media.updatedAt;
+  const limit = isX(cur.videoId) && !command ? FILE_SEEK_LIMIT : DRIFT_LIMIT;
   if (media.playing) {
-    if (Math.abs(P().getCurrentTime() - pos) > DRIFT_LIMIT) seekPlayer(pos);
+    if (Math.abs(P().getCurrentTime() - pos) > limit) seekPlayer(pos);
     if (state !== YT.PlayerState.PLAYING && state !== YT.PlayerState.BUFFERING) P().playVideo();
   } else {
     if (state === YT.PlayerState.PLAYING || state === YT.PlayerState.BUFFERING) P().pauseVideo();
@@ -6300,7 +6315,8 @@ setInterval(() => {
 
   // Video uzun süre yüklenip duruyorsa önce aynı yere tekrar atlanır, olmazsa oynatıcı baştan kurulur.
   buffering = media.playing && state === YT.PlayerState.BUFFERING ? buffering + 1 : 0;
-  if (buffering === 10) seekPlayer(expectedPosition());
+  // Dosya videosunda ileri atlamak inmemiş yere gider; yalnız uzun takılmada kaynak yeniden yüklenir.
+  if (buffering === 10 && !isX(videoId)) seekPlayer(expectedPosition());
   else if (buffering >= 25) {
     buffering = 0;
     if (isX(videoId)) return xPlayer.load(media.current, expectedPosition(), true);
@@ -6323,7 +6339,16 @@ setInterval(() => {
   paintRange($('seek'));
 
   if (media.playing && state === YT.PlayerState.PLAYING) {
-    if (Math.abs(P().getCurrentTime() - expectedPosition()) > DRIFT_LIMIT) {
+    const drift = expectedPosition() - P().getCurrentTime(); // artı: geride
+    if (isX(videoId)) {
+      if (Math.abs(drift) > FILE_SEEK_LIMIT) {
+        xPlayer.setRate(1);
+        seekPlayer(expectedPosition());
+      } else {
+        // Gerideyse en çok %25 hızlanır, öndeyse en çok %15 yavaşlar; 0.3 sn içindeyse normal hız.
+        xPlayer.setRate(Math.abs(drift) < 0.3 ? 1 : 1 + Math.max(-0.15, Math.min(0.25, drift * 0.1)));
+      }
+    } else if (Math.abs(drift) > DRIFT_LIMIT) {
       seekPlayer(expectedPosition());
     }
     stalled = 0;
@@ -6759,6 +6784,47 @@ async function uploadVideo(file) {
   }
 }
 
+// Bu odaya yüklenen videolar: sonradan yeniden sıraya eklemek için (sunucu 3 gün tutar).
+let videoLibrary = [];
+
+function setVideoLibrary(list) {
+  videoLibrary = Array.isArray(list) ? list : [];
+  const box = $('video-library');
+  box.hidden = videoLibrary.length === 0;
+  $('video-library-count').textContent = videoLibrary.length || '';
+  const ol = $('video-library-list');
+  ol.innerHTML = '';
+  for (const v of videoLibrary) {
+    const li = document.createElement('li');
+    li.innerHTML = `
+      <div class="q-text">
+        <div class="q-title" translate="no"></div>
+        <div class="muted small"></div>
+      </div>
+      <button data-act="add" class="icon sm ghost" title="Sıraya ekle">${icon('plus')}</button>
+      <button data-act="remove" class="icon sm ghost" title="Sil" hidden>${icon('trash')}</button>`;
+    li.prepend(thumb(`f:${v.id}`, v.thumb));
+    li.querySelector('.q-title').textContent = v.title;
+    const hours = Math.max(1, Math.round((v.expiresAt - serverNow()) / 3600000));
+    const left = hours >= 24 ? `${Math.round(hours / 24)} gün kaldı` : `${hours} saat kaldı`;
+    li.querySelector('.small').textContent = [v.by, formatGB(v.size), left].filter(Boolean).join(' · ');
+    li.querySelector('[data-act=add]').onclick = (e) => {
+      socket.emit('media:add', `f:${v.id}`);
+      e.currentTarget.disabled = true;
+    };
+    const del = li.querySelector('[data-act=remove]');
+    del.hidden = v.by !== myName;
+    del.onclick = async () => {
+      if (!confirm(`"${v.title}" silinsin mi?`)) return;
+      const res = await emitAck(10000, 'video:remove', v.id);
+      if (res?.error) toast(res.error);
+    };
+    ol.append(li);
+  }
+}
+
+socket.on('videos', setVideoLibrary);
+
 $('video-upload-btn').onclick = () => $('video-file').click();
 $('video-file').onchange = () => $('video-file').files[0] && uploadVideo($('video-file').files[0]);
 $('video-cancel').onclick = () => {
@@ -7157,6 +7223,9 @@ async function enterRoom(id, password) {
 // Sunucudan gelen oda durumunu uygular: ilk girişte ve bağlantı kopup geri gelince.
 function applyJoin(res) {
   selfId = res.id;
+  setVideoLibrary(res.videos);
+  // Ayarlar sunucu yeniden açılınca değişmiş olabilir (ör. video yükleme açıldı); sayfa yenilenmeden güncellenir.
+  if (iceServers.length) fetch('/config').then((r) => r.json()).then((c) => setVideoUpload(c.videoUpload)).catch(() => {});
   roomEpoch = res.epoch ?? null;
   for (const id of [...peers.keys()]) removePeer(id);
   // Bağlantıları hemen kur: odadakiler de bize teklif gönderiyor, gecikirsek kaybolur.

@@ -12,7 +12,7 @@ const TOTAL_BYTES = (Number(process.env.VIDEO_TOTAL_GB) || 10) * 1024 ** 3;
 const MAX_BYTES = Math.min((Number(process.env.VIDEO_MAX_MB) || 2048) * 1024 * 1024, TOTAL_BYTES);
 // The disk is shared with other services: an upload is refused if it would leave less than this free.
 const DISK_RESERVE = (Number(process.env.VIDEO_DISK_RESERVE_GB) || 1) * 1024 ** 3;
-const TTL = (Number(process.env.VIDEO_TTL_HOURS) || 24) * 3600 * 1000;
+const TTL = (Number(process.env.VIDEO_TTL_HOURS) || 72) * 3600 * 1000;
 const CHUNK = 8 * 1024 * 1024;
 const STALE_UPLOAD = 10 * 60 * 1000; // an upload with no chunk for this long is dropped
 const THUMB_MAX_BYTES = 200 * 1024;
@@ -30,7 +30,8 @@ const TYPES = {
 };
 
 const ID_RE = /^[0-9a-f-]{36}$/;
-const files = new Map(); // id -> { id, title, size, type, createdAt, thumb }
+const files = new Map(); // id -> { id, title, size, type, createdAt, thumb, room, by, byKey }
+let onChange = () => {}; // (room) => void: a room's uploaded-video list changed
 const uploads = new Map(); // id -> { id, token, owner, size, type, title, received: Set, fd, touched }
 let enabled = false;
 
@@ -40,7 +41,9 @@ const usedBytes = () =>
 const chunkCount = (size) => Math.ceil(size / CHUNK);
 
 async function removeFile(id) {
+  const room = files.get(id)?.room;
   files.delete(id);
+  if (room) onChange(room);
   await Promise.all(['vid', 'jpg', 'json'].map((ext) => fsp.rm(filePath(id, ext), { force: true })));
 }
 
@@ -153,8 +156,9 @@ function chunkHandler(req, res) {
   });
 }
 
-// thumb: small JPEG (Buffer) the browser drew from a frame; optional.
-async function finish({ id, token, owner, thumb }) {
+// thumb: small JPEG (Buffer) the browser drew from a frame; optional. room/by/byKey: where and by whom it was
+// uploaded (the room keeps a list of its uploads until they expire).
+async function finish({ id, token, owner, thumb, room, by, byKey }) {
   const up = uploads.get(id);
   if (!up || up.token !== token || up.owner !== owner) return { error: 'Yükleme bulunamadı.' };
   if (up.received.size !== chunkCount(up.size)) return { error: 'Dosyanın bir kısmı eksik geldi, tekrar dene.' };
@@ -173,7 +177,7 @@ async function finish({ id, token, owner, thumb }) {
     return { error: 'Bu dosya bir video gibi görünmüyor.' };
   }
   const hasThumb = Buffer.isBuffer(thumb) && thumb.length <= THUMB_MAX_BYTES && thumb[0] === 0xff && thumb[1] === 0xd8;
-  const meta = { id, title: up.title, size: up.size, type: servedType, createdAt: Date.now(), thumb: hasThumb };
+  const meta = { id, title: up.title, size: up.size, type: servedType, createdAt: Date.now(), thumb: hasThumb, room, by, byKey };
   try {
     await fsp.rename(filePath(id, 'part'), filePath(id, 'vid'));
     if (hasThumb) await fsp.writeFile(filePath(id, 'jpg'), thumb);
@@ -185,6 +189,7 @@ async function finish({ id, token, owner, thumb }) {
     return { error: 'Dosya kaydedilemedi.' };
   }
   files.set(id, meta);
+  if (room) onChange(room);
   return { meta };
 }
 
@@ -223,7 +228,36 @@ function item(id) {
   };
 }
 
+// A room's uploads, newest first.
+function list(room) {
+  return [...files.values()]
+    .filter((f) => f.room === room)
+    .sort((a, b) => b.createdAt - a.createdAt)
+    .map((f) => ({
+      id: f.id,
+      title: f.title,
+      thumb: f.thumb ? `/video-file/${f.id}.jpg` : null,
+      by: f.by || null,
+      size: f.size,
+      createdAt: f.createdAt,
+      expiresAt: f.createdAt + TTL,
+    }));
+}
+
+// The uploader or an admin may delete an upload early; inUse files cannot be deleted.
+async function remove(id, { key, admin }, inUse) {
+  const meta = files.get(id);
+  if (!meta) return { error: 'Video bulunamadı.' };
+  if (!admin && (!meta.byKey || meta.byKey !== key)) return { error: 'Bu videoyu yalnız yükleyen silebilir.' };
+  if (inUse.has(id)) return { error: 'Çalan ya da sıradaki video silinemez.' };
+  await removeFile(id);
+  return {};
+}
+
 module.exports = {
+  list,
+  remove,
+  setOnChange: (fn) => (onChange = fn),
   init,
   sweep,
   begin,
