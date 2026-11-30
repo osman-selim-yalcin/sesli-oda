@@ -60,7 +60,9 @@ services:
       TURN_CREDENTIAL: ${TURN_CREDENTIAL:-}
       # Yüklenen videolar (videos.js). Klasör yoksa ya da yazılamıyorsa yükleme kapalı kalır, düğme görünmez.
       VIDEO_DIR: /videos
-      VIDEO_TOTAL_GB: ${VIDEO_TOTAL_GB:-10}
+      VIDEO_TOTAL_GB: ${VIDEO_TOTAL_GB:-1}
+      VIDEO_MAX_MB: ${VIDEO_MAX_MB:-}
+      VIDEO_DISK_RESERVE_GB: ${VIDEO_DISK_RESERVE_GB:-}
     # Kök dosya sistemi salt okunur; videolar için yalnız bu klasör yazılabilir. Sunucuda bir kez:
     #   sudo install -d -o 1000 -g 1000 -m 750 /srv/sesli-oda/videos
     volumes:

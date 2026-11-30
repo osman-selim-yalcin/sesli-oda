@@ -18,7 +18,7 @@ iki oda birleşince 20 kişi (her odadan 10). Site yöneticisi bu sayıya girmez
   başka bir uygulama kullanıyor) not nedenini söyler; "Tekrar dene" ile ya da cihaz geri gelince mikrofon odadan
   çıkmadan yeniden bağlanır.
 - Herkeste aynı anda oynayan YouTube; site içi arama ve oynatma geçmişi
-- Bilgisayardan video yükleme: dosya (mp4, mov, webm, mkv; en çok 2 GB) sunucuya yüklenir, sıraya eklenir ve
+- Bilgisayardan video yükleme: dosya (mp4, mov, webm, mkv; sunucuda en çok 1 GB) sunucuya yüklenir, sıraya eklenir ve
   herkeste aynı anda oynar. Yüklenen videolar 24 saat sonra silinir (çalarken ya da sıradayken silinmez).
 - Yazılı sohbet, emoji seçici
 - Ses efektleri; herkes kendi efektini de yükleyebilir
@@ -473,7 +473,7 @@ bilgisayarda `.env`'de durur; anahtarlar koda yazılmaz. Sunucudaki konteynerde 
 | `CLIENT_IP_HEADER` | Ziyaretçi adresinin okunacağı başlık; tünel arkasında `cf-connecting-ip`. Ayarlı değilse `X-Forwarded-For`'un son değeri (Render). Yalnız uygulamaya o başlığı yazan vekil dışında ulaşılamıyorsa ayarlanır. |
 | `TUNNEL_TOKEN` | Yalnız sunucuda, `tunnel` konteyneri için (Cloudflare Tunnel anahtarı); uygulama konteynerine verilmez. |
 | `VIDEO_DIR` | Yüklenen videoların klasörü (varsayılan `data/videos`; sunucuda `/videos`, compose bağlar). Yazılamıyorsa video yükleme kapalıdır. |
-| `VIDEO_TOTAL_GB`, `VIDEO_MAX_MB`, `VIDEO_TTL_HOURS` | Video klasörünün toplam sınırı (varsayılan 10 GB; dolunca en eski, kimsenin izlemediği videolar silinir), tek dosya sınırı (2048 MB), saklama süresi (24 saat). |
+| `VIDEO_TOTAL_GB`, `VIDEO_MAX_MB`, `VIDEO_TTL_HOURS`, `VIDEO_DISK_RESERVE_GB` | Video klasörünün toplam sınırı (varsayılan 10 GB, sunucuda compose 1 GB verir; dolunca en eski, kimsenin izlemediği videolar silinir), tek dosya sınırı (2048 MB, toplamdan büyük olamaz), saklama süresi (24 saat), diskte boş kalacak en az yer (1 GB; disk başka servislerle ortak). |
 | `PORT` | Sunucu portu (varsayılan 3030; Render kendisi verir, konteynerde 3030). |
 
 ## İnternet kullanımı
