@@ -141,6 +141,54 @@ const YAPBOZ = (() => {
     return { dx: dc * Math.round(pw), dy: dr * Math.round(ph), real };
   }
 
+  const edgeCache = new Map();
+  function edgesOf(p) {
+    const k = `${p.cols}x${p.rows}:${p.seed}`;
+    let e = edgeCache.get(k);
+    if (!e) {
+      if (edgeCache.size > 50) edgeCache.clear();
+      e = edges(p.cols, p.rows, p.seed);
+      edgeCache.set(k, e);
+    }
+    return e;
+  }
+
+  // i parçasının (dc, dr) yönündeki kenarı: 1 çıkıntı, -1 girinti, 0 düz (resmin kenarı).
+  function side(p, i, dc, dr) {
+    const E = edgesOf(p);
+    const c = i % p.cols;
+    const r = Math.floor(i / p.cols);
+    if (dc === 1) return c < p.cols - 1 ? E.h[r * (p.cols - 1) + c] : 0;
+    if (dc === -1) return c > 0 ? -E.h[r * (p.cols - 1) + c - 1] : 0;
+    if (dr === 1) return r < p.rows - 1 ? E.v[r * p.cols + c] : 0;
+    return r > 0 ? -E.v[(r - 1) * p.cols + c] : 0;
+  }
+
+  // a parçası b'nin (dc, dr) yanına konunca kenarları geçer mi: biri çıkıntı, öteki girinti (düz kenar hiç geçmez).
+  function fits(p, a, b, dc, dr) {
+    const sb = side(p, b, dc, dr);
+    return sb !== 0 && sb + side(p, a, -dc, -dr) === 0;
+  }
+
+  // g grubu (dx, dy) kaydırılınca gj grubuna değen her kenar geçiyor mu (doğru komşular her zaman geçer).
+  function fitsAll(p, g, gj, dx, dy) {
+    const { pw, ph } = size(p);
+    const a = members(p, g);
+    const b = members(p, gj);
+    for (const i of a) {
+      const x = p.x[i] + dx;
+      const y = p.y[i] + dy;
+      for (const j of b) {
+        const ex = x - p.x[j];
+        const ey = y - p.y[j];
+        for (const [dc, dr] of DIRS) {
+          if (Math.abs(ex - dc * pw) <= 2 && Math.abs(ey - dr * ph) <= 2 && !fits(p, i, j, dc, dr)) return false;
+        }
+      }
+    }
+    return true;
+  }
+
   // g grubu (dx, dy) kaydırılınca gj grubundaki bir parçayla aynı hücreye düşüyor mu.
   function overlaps(p, g, gj, dx, dy) {
     const { pw, ph } = size(p);
@@ -155,7 +203,8 @@ const YAPBOZ = (() => {
   }
 
   // Bırakılan g grubunu, yanına hizalı (tolerans içinde) duran gruplarla birleştirir (tutulanlar hariç). Doğru komşu
-  // önce aranır; yoksa komşusu olmayan parçanın yanına da yapışılır (yanlış birleşme, ilerlemeye sayılmaz).
+  // önce aranır; yoksa komşusu olmayan parçanın yanına da yapışılır (yanlış birleşme, ilerlemeye sayılmaz), ama
+  // yalnız değen kenarların hepsi geçiyorsa (girinti-çıkıntı; düz kenar ve çıkıntı-çıkıntı yapışmaz).
   // Birleşmede g grubu kayar, öteki yerinde kalır; birleşmiş parçalar aynı hücreye düşmez.
   // Birleşme olduysa son grup kimliği, olmadıysa null.
   function snap(p, g, held) {
@@ -179,6 +228,7 @@ const YAPBOZ = (() => {
             const rank = (o.real ? 0 : 1e9) + err;
             if (best && best.rank <= rank) continue;
             if (overlaps(p, g, gj, ex - p.x[i], ey - p.y[i])) continue;
+            if (!fitsAll(p, g, gj, ex - p.x[i], ey - p.y[i])) continue;
             best = { rank, gj, dx: ex - p.x[i], dy: ey - p.y[i] };
           }
         }
@@ -258,7 +308,7 @@ const YAPBOZ = (() => {
     return p;
   }
 
-  return { LEVELS, SNAP, MARGIN, grid, edges, bounds, home, scatter, members, moveGroup, neighbors, snap, detach, correct, progress, done, encode, decode };
+  return { LEVELS, SNAP, MARGIN, grid, edges, bounds, home, scatter, members, moveGroup, neighbors, snap, fits, detach, correct, progress, done, encode, decode };
 })();
 
 if (typeof module !== 'undefined') module.exports = YAPBOZ;
