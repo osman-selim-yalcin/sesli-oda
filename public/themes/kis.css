@@ -2,7 +2,7 @@
    vurgu; pencere ışığı kehribarı (--accent-2: yalnız skor, taç, "senin sıran"), çam yeşili (--live), kızılcık (--danger).
    Köşeler biraz daha yumuşak (kar yığını), gölgeler soğuk. Yavaş bir kar yağışı var:
    oda sayfasında içeriğin üstünden soluk geçer, videonun ve oyunların üstünden geçmez. Dosyanın sonunda kış süsleri:
-   boyalı bulutlar, buz sarkıtları, kar yığınları; boş oynatıcıda kartopu atışan iki chibi.
+   boyalı bulutlar, yılbaşı ışıkları, kar yığınları; boş oynatıcıda yılbaşı ağacının yanında kartopu atışan iki chibi.
    Bir tema dosyası değişken sözleşmesinin hepsini tanımlar (sözleşme ve yedek değerler: css/base.css).
    Kontrast (WCAG): --muted, --accent, --live, --danger, --accent-2 her yüzeyde (--surface-3 dahil) en az 4,5:1;
    --accent-contrast / --danger-contrast dolu zeminlerinde en az 4,5:1. */
@@ -151,10 +151,11 @@ body::after {
   body::after { animation: none; }
 }
 
-/* Kış süsleri. Boyalı çizimler (kardan adam, bulut, kar taneleri), buz sarkıtları ve kartopu sahnesi themes/kis/
+/* Kış süsleri. Boyalı çizimler (kardan adam, bulut, kar taneleri), yılbaşı ışıkları ve kartopu sahnesi themes/kis/
    altındadır; kar yığınları bu dosyada gömülü SVG'dir. Dosyalar yalnız tema seçilince iner. Hepsi zemin resmi ya da
    tıklamayı tutmayan sahte öğedir, yerleşimi değiştirmez.
-   - Buz sarkıtları (themes/kis/sarkit-2.svg, üretici test/tools/kis-scene.js): üst çubuğun altından sarkar.
+   - Yılbaşı ışıkları (themes/kis/isiklar.svg, üretici test/tools/kis-scene.js): üst çubuğun altındaki kar şeridinden
+     sarkan renkli ampuller; yanıp söner (hareketi azalt ayarında isiklar-durgun.svg, hepsi yanık).
    - Kar yığını: çalan şarkı ve odadakiler panellerinin, hızlı emoji satırının üstünde birikir.
    - Boş oynatıcı: kartopu sahnesi (aşağıda). */
 
@@ -180,10 +181,13 @@ body::after {
   left: 26px;
   right: 26px;
   top: calc(100% - 2px); /* kar şeridi çubuğun alt kenarına yapışık: arada boşluk kalmaz */
-  height: 44px;
+  height: 53px;
   pointer-events: none;
-  background: url('kis/sarkit-2.svg') left top / 600px 44px repeat-x;
+  background: url('kis/isiklar.svg') left top / 720px 53px repeat-x;
   mask-image: linear-gradient(to right, transparent, #000 18px, #000 calc(100% - 18px), transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  .room-topbar .topbar-inner::after { background-image: url('kis/isiklar-durgun.svg'); }
 }
 /* Boş oynatıcı: karlı tepelerde iki chibi çocuk boyalı kardan adamın üstünden birbirine kartopu atar, üstte bulutlar
    yavaşça kayar. Sahne (themes/kis/kartopu.svg, üretici test/tools/kis-scene.js) kendi içinde oynar; hareketi azalt

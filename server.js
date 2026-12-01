@@ -512,9 +512,14 @@ function getRoom(code) {
 // Oynatma konumunu "şu an" itibarıyla dondurur.
 const LOOP_GRACE = 5000; // ms; döngüde baştan başlattıktan sonra gelen geç "bitti" bildirimleri yok sayılır
 
+// Oynatma hızı odanındır (herkes aynı hızda izler); yeni video normal hızla başlar.
+// YouTube oynatıcısı en çok 2x oynatır; 3x yalnız dosya ve X videolarında seçilebilir.
+const RATES = [1, 1.25, 1.5, 1.75, 2, 3];
+const YT_MAX_RATE = 2;
+
 function currentPosition(room) {
   if (!room.playing) return room.position;
-  return room.position + (Date.now() - room.updatedAt) / 1000;
+  return room.position + ((Date.now() - room.updatedAt) / 1000) * (room.rate || 1);
 }
 
 function setPlayback(room, playing, position) {
@@ -556,6 +561,7 @@ function mediaState(room) {
     queue: room.queue.map(itemView),
     playing: room.playing,
     loop: room.loop,
+    rate: room.rate || 1,
     position: room.position,
     updatedAt: room.updatedAt,
   };
@@ -637,6 +643,7 @@ function stopSharing(room, code, id) {
 function setCurrent(room, item) {
   room.current = item || null;
   room.loop = false;
+  room.rate = 1;
   setPlayback(room, Boolean(room.current), 0);
   if (!item) return;
   const entry = { videoId: item.videoId, title: item.title, thumb: item.thumb, by: item.by, playedAt: Date.now() };
@@ -1629,6 +1636,17 @@ io.on('connection', (socket) => {
     if (!code || !getRoom(code).current) return;
     const room = getRoom(code);
     setPlayback(room, room.playing, position);
+    broadcastMedia(code);
+  });
+
+  // Hız değişince konum o anki yerinde dondurulur, sonrası yeni hızla akar.
+  socket.on('media:rate', (rate) => {
+    const room = code && getRoom(code);
+    if (!room?.current || !RATES.includes(rate)) return;
+    if (!/^[xf]:/.test(room.current.videoId) && rate > YT_MAX_RATE) return;
+    if (rate === (room.rate || 1)) return;
+    setPlayback(room, room.playing, currentPosition(room));
+    room.rate = rate;
     broadcastMedia(code);
   });
 

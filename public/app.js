@@ -5904,7 +5904,47 @@ let appliedUpdate = null; // oynatıcıya uygulanan son oynat/durdur/sar komutun
 function expectedPosition() {
   if (!media) return 0;
   if (!media.playing) return media.position;
-  return media.position + (serverNow() - media.updatedAt) / 1000;
+  return media.position + ((serverNow() - media.updatedAt) / 1000) * roomRate();
+}
+
+// Oda hızı (1x–3x): sunucu tutar, herkes aynı hızda izler. YouTube en çok 2x oynatır.
+const RATES = [1, 1.25, 1.5, 1.75, 2, 3];
+const YT_MAX_RATE = 2;
+const roomRate = () => media?.rate || 1;
+const rateLabel = (r) => `${r}x`;
+
+// YouTube oynatıcısının hızı odanın hızına eşitlenir (dosya/X videosunda hız kayma düzeltmesiyle birlikte ayarlanır).
+function applyYtRate() {
+  if (!player?.getPlaybackRate || isX(loadedId)) return;
+  const rate = Math.min(roomRate(), YT_MAX_RATE);
+  if (player.getPlaybackRate() !== rate) player.setPlaybackRate(rate);
+}
+
+function renderSpeed() {
+  const cur = media?.current;
+  const rate = roomRate();
+  const btn = $('speed-btn');
+  btn.disabled = !cur;
+  btn.querySelector('.speed-label').textContent = rateLabel(rate);
+  btn.setAttribute('aria-pressed', String(Boolean(cur && rate !== 1)));
+  for (const b of $('speed-pop').querySelectorAll('[data-rate]')) {
+    const r = Number(b.dataset.rate);
+    b.setAttribute('aria-pressed', String(r === rate));
+    b.disabled = Boolean(cur && !isX(cur.videoId) && r > YT_MAX_RATE);
+    b.title = b.disabled ? 'YouTube en çok 2x oynatır' : '';
+  }
+}
+
+for (const r of RATES) {
+  const b = document.createElement('button');
+  b.className = 'speed-opt';
+  b.dataset.rate = String(r);
+  b.textContent = rateLabel(r);
+  b.onclick = () => {
+    if (media?.current) socket.emit('media:rate', r);
+    $('speed-pop').hidePopover();
+  };
+  $('speed-list').append(b);
 }
 
 async function createPlayer() {
@@ -5994,8 +6034,8 @@ function xSource(item) {
 const xPlayer = {
   load(item, pos, play) {
     xItem = item;
-    this.setRate(1);
     xVideo.src = xSource(item);
+    this.setRate(roomRate()); // yeni kaynak hızı sıfırlar
     xVideo.currentTime = pos;
     if (play) this.playVideo();
   },
@@ -6007,6 +6047,7 @@ const xPlayer = {
     const pos = xVideo.currentTime;
     const play = !xVideo.paused;
     xVideo.src = url;
+    this.setRate(roomRate());
     xVideo.currentTime = pos;
     if (play) this.playVideo();
   },
@@ -6180,6 +6221,7 @@ function applyMedia() {
   $('now-title').classList.toggle('muted', !cur);
   $('now-by').textContent = cur ? `${cur.by} ekledi` : '';
   setIcon($('play-toggle'), media.playing ? 'pause' : 'play');
+  renderSpeed();
   $('loop').setAttribute('aria-pressed', String(Boolean(cur && media.loop)));
   $('loop').disabled = !cur;
   $('loop').title = media.loop ? 'Döngüyü kapat' : 'Bu videoyu tekrarla';
@@ -6218,6 +6260,9 @@ function applyMedia() {
   const command = media.updatedAt !== appliedUpdate;
   appliedUpdate = media.updatedAt;
   const limit = isX(cur.videoId) && !command ? FILE_SEEK_LIMIT : DRIFT_LIMIT;
+  if (isX(cur.videoId)) {
+    if (command) xPlayer.setRate(roomRate());
+  } else applyYtRate();
   if (media.playing) {
     if (Math.abs(P().getCurrentTime() - pos) > limit) seekPlayer(pos);
     if (state !== YT.PlayerState.PLAYING && state !== YT.PlayerState.BUFFERING) P().playVideo();
@@ -6354,15 +6399,17 @@ setInterval(() => {
   if (media.playing && state === YT.PlayerState.PLAYING) {
     const drift = expectedPosition() - P().getCurrentTime(); // artı: geride
     if (isX(videoId)) {
-      if (Math.abs(drift) > FILE_SEEK_LIMIT) {
-        xPlayer.setRate(1);
+      const base = roomRate();
+      if (Math.abs(drift) > FILE_SEEK_LIMIT * base) {
+        xPlayer.setRate(base);
         seekPlayer(expectedPosition());
       } else {
-        // Gerideyse en çok %25 hızlanır, öndeyse en çok %15 yavaşlar; 0.3 sn içindeyse normal hız.
-        xPlayer.setRate(Math.abs(drift) < 0.3 ? 1 : 1 + Math.max(-0.15, Math.min(0.25, drift * 0.1)));
+        // Gerideyse en çok %25 hızlanır, öndeyse en çok %15 yavaşlar; 0.3 sn içindeyse oda hızında.
+        xPlayer.setRate(base * (Math.abs(drift) < 0.3 ? 1 : 1 + Math.max(-0.15, Math.min(0.25, drift * 0.1))));
       }
-    } else if (Math.abs(drift) > DRIFT_LIMIT) {
-      seekPlayer(expectedPosition());
+    } else {
+      applyYtRate();
+      if (Math.abs(drift) > DRIFT_LIMIT * Math.min(roomRate(), YT_MAX_RATE)) seekPlayer(expectedPosition());
     }
     stalled = 0;
   } else if (media.playing && state !== YT.PlayerState.BUFFERING) {
