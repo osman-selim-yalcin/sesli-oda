@@ -874,6 +874,15 @@ button.send .ic { width: 18px; height: 18px; margin-left: -2px; }
 .usage-row.sub { color: var(--muted); }
 .usage p { margin: var(--space-1) 0 0; }
 
+.speed-pop { width: min(260px, calc(100vw - 32px)); padding: var(--space-3); }
+.speed-pop:popover-open { display: grid; gap: 10px; }
+.speed-pop p { margin: 0; }
+.speed-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.speed-opt { height: 36px; font-variant-numeric: tabular-nums; font-weight: 600; }
+.speed-opt[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+button.ctl.speed-btn { width: auto; min-width: 40px; padding: 0 8px; }
+.speed-label { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+
 .sfx-pop { width: min(340px, calc(100vw - 32px)); padding: var(--space-3); }
 .sfx-pop:popover-open { display: grid; gap: 10px; }
 .sfx { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -1277,6 +1286,7 @@ dialog.merge-dialog[open] { display: grid; gap: var(--space-3); }
 }
 
 @media (max-width: 520px) {
+  #cinema-chat-btn { display: none; } /* telefonda sağdaki sohbet sütununa yer yok; tam ekran sinema modu yeterli */
   .topbar-merged-name { display: none; } /* dar telefonda yalnız ⇄ (öteki odanın adı title'da ve oda ayarlarında) */
   .room-layout { padding-left: var(--space-3); padding-right: var(--space-3); }
   .rs-body, .room-settings > .dialog-head, .room-settings > .dialog-actions { padding-left: var(--space-4); padding-right: var(--space-4); }

@@ -538,6 +538,12 @@
   :root #rec-btn { justify-self: end; margin: 0 23px 40px 0; }
   :root #esek-btn { grid-area: lw; align-self: start; justify-self: start; width: 36px; height: 36px; margin: 10px 0 0 10px; }
   :root #tools-more { display: none; }
+  /* Kanatların üst köşeleri: hız (sol kanat, sağ üst), sinema modları (sağ kanat, iki üst köşe) */
+  :root #speed-btn, :root #cinema-btn, :root #cinema-chat-btn { align-self: start; width: 40px; height: 40px; min-width: 0; padding: 0; }
+  :root #speed-btn { grid-area: lw; justify-self: end; margin: 10px 10px 0 0; }
+  :root #speed-btn .speed-label { font-size: 11px; }
+  :root #cinema-btn { grid-area: rw; justify-self: start; margin: 10px 0 0 10px; }
+  :root #cinema-chat-btn { grid-area: rw; justify-self: end; margin: 10px 10px 0 0; }
   :root button.tool.on,
   :root button.tool.on:hover:where(:not(:disabled)) {
     background:
