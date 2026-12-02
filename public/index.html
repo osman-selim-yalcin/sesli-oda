@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sesli Oda</title>
   <!-- Dil: İngilizce seçiliyse sözlüğü sayfa çizilmeden yükler (public/i18n.js) -->
-  <script src="/i18n.js?v=speed1"></script>
+  <script src="/i18n.js?v=cinechat1"></script>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <meta name="theme-color" content="#0E0F13">
   <!-- Tema: varsayılan tema baştan bağlıdır (ilk boyama temalı); Theme.apply (theme.js) bu bağlantıyı değiştirir. -->
   <link id="theme-css" rel="stylesheet" href="/themes/gece.css" data-theme="gece">
   <link rel="stylesheet" href="/css/base.css">
-  <link rel="stylesheet" href="/css/shell.css?v=176">
+  <link rel="stylesheet" href="/css/shell.css?v=177">
   <link rel="stylesheet" href="/css/games.css?v=yapboz3">
   <link rel="preload" href="/vendor/fonts/nunito/Nunito-wght.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/vendor/fonts/geist/Geist-wght.woff2" as="font" type="font/woff2" crossorigin>
@@ -581,7 +581,7 @@
               <input id="music-vol" class="range" type="range" min="0" max="100" value="70" aria-label="Müzik sesi">
             </label>
             <button id="cinema-btn" class="ctl" title="Sinema modu: video tam ekran (Esc ile çık)" aria-label="Sinema modu" aria-pressed="false"><svg class="ic"><use href="#i-expand"></use></svg></button>
-            <button id="cinema-chat-btn" class="ctl" title="Sinema modu + sohbet: video tam ekran, sağda sohbet (Esc ile çık)" aria-label="Sinema modu ve sohbet" aria-pressed="false"><svg class="ic"><use href="#i-message"></use></svg></button>
+            <button id="cinema-chat-btn" class="ctl" title="Sinema modu + sohbet: video tam ekran, sohbet videonun üstünde; yazmak için T (Esc ile çık)" aria-label="Sinema modu ve sohbet" aria-pressed="false"><svg class="ic"><use href="#i-message"></use></svg></button>
           </div>
           <div class="tool-row">
             <div id="now-reactions" class="reactions"></div>
@@ -1565,6 +1565,7 @@
             <input id="chat-input" maxlength="500" placeholder="Mesaj yaz…" autocomplete="off" enterkeyhint="send" aria-label="Mesaj">
             <button type="submit" class="send" title="Gönder" aria-label="Gönder"><svg class="ic"><use href="#i-send"></use></svg></button>
           </form>
+          <button id="cinema-hint" type="button" class="cinema-hint">Yazmak için T'ye bas</button>
         </div>
 
         <!-- Sıra ve geçmiş -->
@@ -1732,10 +1733,10 @@
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="https://www.youtube.com/iframe_api"></script>
-  <script src="/theme.js?v=speed1"></script>
+  <script src="/theme.js?v=cinechat1"></script>
   <script src="/dev.js"></script>
   <script src="/sfx.js"></script>
-  <script src="/app.js?v=speed1"></script>
+  <script src="/app.js?v=cinechat1"></script>
   <script src="/hedef.js?v=i18n"></script>
   <script src="/takimada-kurallar.js?v=3d"></script>
   <script src="/yedikapi-kurallar.js?v=3d"></script>

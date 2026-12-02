@@ -5542,9 +5542,10 @@ document.addEventListener('themechange', renderQuickEmojis);
 $('chat-form').onsubmit = (e) => {
   e.preventDefault();
   const text = $('chat-input').value.trim();
-  if (!text) return;
+  if (!text) return cinema === 'cinema-chat' && closeCinemaChat();
   socket.emit('chat', text);
   $('chat-input').value = '';
+  if (cinema === 'cinema-chat') closeCinemaChat();
 };
 
 // ---------- Ses kaydı ----------
@@ -6894,7 +6895,7 @@ $('queue-upload').onclick = () => {
 };
 
 // ---------- Sinema modları ----------
-// "cinema": video tam ekran; "cinema-chat": video tam ekran + sağda sohbet. Sayfa tam ekrana alınır (desteklemeyen
+// "cinema": video tam ekran; "cinema-chat": video tam ekran + üstünde saydam sohbet (T ile yazılır). Sayfa tam ekrana alınır (desteklemeyen
 // telefonda yalnız düzen ekranı kaplar); Esc, tam ekrandan çıkış ya da aynı düğme moddan çıkarır.
 let cinema = null;
 let cinemaTimer = null;
@@ -6902,6 +6903,8 @@ let cinemaTimer = null;
 function showCinemaControls() {
   const layout = document.querySelector('.room-layout');
   layout.classList.add('controls-on');
+  // Sohbet katmanı denetim panelinin üstüne kayar; ne kadar kayacağı panelin gerçek boyundan (boş oynatıcıda 0).
+  layout.style.setProperty('--cinema-controls-h', `${layout.querySelector(':scope > .stage > .now')?.offsetHeight || 0}px`);
   clearTimeout(cinemaTimer);
   cinemaTimer = setTimeout(() => layout.classList.remove('controls-on'), 2500);
 }
@@ -6922,7 +6925,34 @@ function setCinema(mode) {
   if (!mode && document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
   if (mode) showCinemaControls();
   else layout.classList.remove('controls-on');
+  if (mode !== 'cinema-chat') closeCinemaChat();
+  else requestAnimationFrame(() => ($('chat-list').scrollTop = $('chat-list').scrollHeight));
 }
+
+// Sinema+sohbette yazma kutusu gizlidir; T (ya da ipucu) açar, gönderince, boş Enter'da ya da odak gidince kapanır.
+function openCinemaChat() {
+  if (cinema !== 'cinema-chat') return;
+  document.querySelector('.room-layout').classList.add('chat-typing');
+  $('chat-input').focus();
+}
+function closeCinemaChat() {
+  const layout = document.querySelector('.room-layout');
+  if (!layout.classList.contains('chat-typing')) return;
+  layout.classList.remove('chat-typing');
+  if (document.activeElement && $('chat-form').contains(document.activeElement)) document.activeElement.blur();
+}
+$('cinema-hint').onclick = openCinemaChat;
+$('chat-input').addEventListener('blur', () => setTimeout(() => {
+  if (cinema === 'cinema-chat' && !$('chat-form').contains(document.activeElement)) closeCinemaChat();
+}, 150));
+document.addEventListener('keydown', (e) => {
+  if (cinema !== 'cinema-chat' || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  if (e.key !== 't' && e.key !== 'T') return;
+  const el = document.activeElement;
+  if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
+  e.preventDefault();
+  openCinemaChat();
+});
 
 $('cinema-btn').onclick = () => setCinema(cinema === 'cinema' ? null : 'cinema');
 $('cinema-chat-btn').onclick = () => setCinema(cinema === 'cinema-chat' ? null : 'cinema-chat');
@@ -6936,7 +6966,9 @@ const cinemaFullCheck = () => {
 document.addEventListener('fullscreenchange', cinemaFullCheck);
 window.addEventListener('resize', cinemaFullCheck);
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && cinema && !document.fullscreenElement) setCinema(null);
+  if (e.key !== 'Escape' || !cinema || document.fullscreenElement) return;
+  if (document.querySelector('.room-layout').classList.contains('chat-typing')) closeCinemaChat();
+  else setCinema(null);
 });
 for (const ev of ['mousemove', 'pointerdown', 'touchstart']) {
   document.querySelector('.room-layout').addEventListener(ev, () => cinema && showCinemaControls(), { passive: true });

@@ -392,11 +392,9 @@
   :root .player-wrap.audio-only:not(:has(#poster:not([hidden]))) { aspect-ratio: 16 / 9; height: auto; border: none; }
   :root .player-wrap.audio-only:not(:has(#poster:not([hidden]))) > :not(.player-empty) { visibility: hidden; }
 
-  /* Çalan şarkı paneli, denetimler, araçlar ve kişiler açılır */
-  :root .panel.now,
-  :root .controls,
-  :root .tool-row,
-  :root .tools,
+  /* Çalan şarkı paneli, denetimler, araçlar ve kişiler açılır. Sinema modunda açılmaz: denetimler videonun altında
+     shell.css'in sinema çubuğunda durur (açılırsa ızgara alanları sinemada yok, denetimler görünmez). */
+  :root .room-layout:not(.cinema, .cinema-chat) :is(.panel.now, .controls, .tool-row, .tools),
   :root .people { display: contents; }
   :root .panel.now::before { content: none; }
 
