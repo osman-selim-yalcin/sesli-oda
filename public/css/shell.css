@@ -738,6 +738,12 @@ button.person:active:not(:disabled) { transform: none; }
 .panel-tabs .tab { flex: 1 1 auto; min-width: 0; min-height: 48px; gap: 5px; padding: 0 6px; white-space: nowrap; }
 .panel-tabs .tab .ic { width: 16px; height: 16px; }
 .panel-tabs .tab .count { margin-left: 2px; }
+/* Dört sekme dar panele sığmayınca (Neon'da 300 px) simgeler gizlenir, kalan boşluk daralır; yazılar üst üste binmez */
+.panel-tabs { container-type: inline-size; }
+@container (max-width: 380px) {
+  .panel-tabs .tab { gap: 3px; padding: 0 4px; font-size: 13px; }
+  .panel-tabs .tab .ic { display: none; }
+}
 .unread-dot { display: none; width: 7px; height: 7px; border-radius: var(--radius-round); background: var(--accent); flex-shrink: 0; }
 .has-unread .unread-dot { display: inline-block; }
 .room:not([data-pane=list]) .side .list-panel, .room[data-pane=list] .side .chat { display: none; }
@@ -1286,7 +1292,7 @@ dialog.merge-dialog[open] { display: grid; gap: var(--space-3); }
 }
 
 @media (max-width: 520px) {
-  #cinema-chat-btn { display: none; } /* telefonda sağdaki sohbet sütununa yer yok; tam ekran sinema modu yeterli */
+  #cinema-chat-btn { display: none; } /* telefonda T tuşu yok, sohbet katmanı küçük ekranı kaplar; tam ekran sinema modu yeterli */
   .topbar-merged-name { display: none; } /* dar telefonda yalnız ⇄ (öteki odanın adı title'da ve oda ayarlarında) */
   .room-layout { padding-left: var(--space-3); padding-right: var(--space-3); }
   .rs-body, .room-settings > .dialog-head, .room-settings > .dialog-actions { padding-left: var(--space-4); padding-right: var(--space-4); }
@@ -1862,7 +1868,7 @@ button.room-card.is-busy .room-go {
 .account-lang { padding: 0 var(--space-4) var(--space-3); color: var(--text); }
 
 /* Sinema modları (app.js setCinema): sayfa tam ekrana geçer, oda düzeni ekranı kaplar. "cinema": yalnız video;
-   "cinema-chat": video + sağda yalnız sohbet. Denetim paneli videonun altında belirir (fare kıpırdayınca).
+   "cinema-chat": video + üstünde saydam sohbet. Denetim paneli videonun altında belirir (fare kıpırdayınca).
    Temaların düzen kurallarını ezmek için !important. */
 .room-layout:is(.cinema, .cinema-chat) {
   position: fixed !important;
@@ -1878,7 +1884,6 @@ button.room-card.is-busy .room-go {
   grid-template-columns: minmax(0, 1fr) !important;
   grid-template-rows: 100% !important;
 }
-.room-layout.cinema-chat { grid-template-columns: minmax(0, 1fr) min(360px, 36vw) !important; }
 .room-layout:is(.cinema, .cinema-chat) > :not(.stage):not(.side),
 .room-layout.cinema > .side { display: none !important; }
 .room-layout:is(.cinema, .cinema-chat) > .stage {
@@ -1924,19 +1929,85 @@ button.room-card.is-busy .room-go {
 .room-layout:is(.cinema, .cinema-chat).controls-on > .stage > .now,
 .room-layout:is(.cinema, .cinema-chat) > .stage > .now:is(:hover, :focus-within) { opacity: 1; }
 .room-layout:is(.cinema, .cinema-chat):not(.controls-on) > .stage { cursor: none; }
+/* "cinema-chat": sohbet videonun üstünde, sol altta saydam katman (yayın sohbeti gibi). Tıklamalar videoya geçer;
+   yazma kutusu T ile (ya da alttaki ipucuna tıklayınca) açılır, gönderince kapanır (app.js openCinemaChat). */
 .room-layout.cinema-chat > .side {
   display: flex !important;
   flex-direction: column;
-  grid-column: 2 !important;
-  grid-row: 1 !important;
-  position: relative !important;
-  inset: auto !important;
-  height: 100dvh !important;
+  position: absolute !important;
+  grid-area: auto !important; /* ızgara alanı verilirse (Neon) mutlak kutu o alana göre konumlanır */
+  inset: auto auto 24px 24px !important;
+  z-index: 20;
+  width: min(400px, 40vw) !important;
+  height: min(48vh, 480px) !important;
   max-height: none !important;
   min-height: 0;
   margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
   border-radius: 0 !important;
-  border-width: 0 0 0 var(--border-w) !important;
+  background: none !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  pointer-events: none;
+  transition: translate .3s;
 }
+.room-layout.cinema-chat.controls-on > .side { translate: 0 calc(-1 * var(--cinema-controls-h, 0px)); }
+.room-layout.cinema-chat > .side::before,
+.room-layout.cinema-chat > .side::after { display: none !important; }
 .room-layout.cinema-chat > .side > :not(.chat) { display: none !important; }
-.room-layout.cinema-chat > .side > .chat { display: flex !important; flex: 1; min-height: 0; }
+.room-layout.cinema-chat > .side > .chat { display: flex !important; flex: 1; min-height: 0; background: none !important; }
+.room-layout.cinema-chat .chat :is(.chat-empty, .quick-emojis, .queue-add) { display: none !important; }
+.room-layout.cinema-chat .chat-list {
+  padding: 0 var(--space-2) var(--space-2) 0;
+  gap: 4px;
+  align-content: end;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(transparent, #000 35%);
+  mask-image: linear-gradient(transparent, #000 35%);
+}
+.room-layout.cinema-chat .chat-msg {
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: 8px;
+  font-size: 15px;
+  color: #fff;
+  text-shadow: 0 1px 2px rgb(0 0 0 / .95), 0 0 6px rgb(0 0 0 / .8);
+}
+.room-layout.cinema-chat .chat-msg .avatar { width: 22px; height: 22px; font-size: 11px; text-shadow: none; }
+.room-layout.cinema-chat .chat-msg > :not(.avatar) { display: block; }
+.room-layout.cinema-chat .chat-msg .who { display: inline; font-size: 15px; color: #f0abfc; }
+.room-layout.cinema-chat .chat-msg.mine .who { color: #67e8f9; }
+.room-layout.cinema-chat .chat-msg .when { display: none; }
+.room-layout.cinema-chat .chat-msg .text { display: inline; margin: 0; }
+.room-layout.cinema-chat .chat-msg .text.big { display: block; font-size: 26px; }
+.room-layout.cinema-chat .chat-msg a { color: #a5f3fc; }
+.room-layout.cinema-chat .chat-img { max-height: 120px; }
+.room-layout.cinema-chat .chat-system { text-align: left; color: rgb(255 255 255 / .7); text-shadow: 0 1px 2px #000; }
+.room-layout.cinema-chat .chat-form { display: none; }
+.room-layout.cinema-chat.chat-typing .chat-form {
+  display: flex;
+  pointer-events: auto;
+  padding: 6px;
+  border-radius: var(--radius-pill);
+  background: rgb(0 0 0 / .55);
+  backdrop-filter: blur(6px);
+}
+.cinema-hint { display: none; }
+.room-layout.cinema-chat:not(.chat-typing) .cinema-hint {
+  display: block;
+  align-self: start;
+  pointer-events: auto;
+  min-height: 0;
+  margin: 2px 0 0 30px;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: rgb(0 0 0 / .35);
+  color: rgb(255 255 255 / .75);
+  font-size: 12px;
+  font-weight: 500;
+  opacity: 0;
+  transition: opacity .3s;
+}
+.room-layout.cinema-chat.controls-on:not(.chat-typing) .cinema-hint { opacity: 1; }
