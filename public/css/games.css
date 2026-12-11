@@ -2478,4 +2478,484 @@ html.yz-open, html.yz-open body { overflow: hidden; }
 @media (max-width: 640px) {
   .yz-list { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
 }
+
+/* ---------- Kod Adı / Codenames — 3D Masaüstü (public/kodadi.js) ----------
+   Ceviz çerçeveli koyu çuha istihbarat masası, 3D perspektifli 5×5 fiziksel kart tahtası, açılınca 180° 3D çevrilen
+   ajan mühürleri ve casusbaşı için masaüstü 5×5 anahtar kartı standı. */
+.kodadi {
+  display: grid; gap: 12px;
+  /* içerik: masa, kağıt ve ajan renkleri */
+  --ka-felt: #172724;
+  --ka-felt-mid: #101c1a;
+  --ka-felt-dark: #091110;
+  --ka-wood: #473020;
+  --ka-wood-light: #694932;
+  --ka-wood-dark: #25170e;
+  --ka-brass: #d9b56c;
+  --ka-ink: #f4efe3;
+  --ka-ink-dim: rgba(244, 239, 227, .72);
+  --ka-paper-1: #fbf6ea;
+  --ka-paper-2: #ebe0c8;
+  --ka-paper-edge: #b7a685;
+  --ka-paper-ink: #221d16;
+  --ka-red: #d43741;
+  --ka-red-deep: #8f1821;
+  --ka-red-glow: rgba(212, 55, 65, .42);
+  --ka-blue: #2d70d6;
+  --ka-blue-deep: #173f82;
+  --ka-blue-glow: rgba(45, 112, 214, .42);
+  --ka-neutral: #c8b691;
+  --ka-neutral-deep: #8b7958;
+  --ka-assassin: #14151c;
+  --ka-assassin-edge: #ff475a;
+}
+.kodadi #kodadi-status { flex: 1; min-width: 0; }
+.kodadi-clock { font-variant-numeric: tabular-nums; font-weight: 800; font-size: 15px; padding: 3px 11px; border-radius: var(--radius-pill); background: var(--surface-2); border: var(--border-w) solid var(--border); }
+.kodadi-clock.low { color: var(--danger); border-color: var(--danger); }
+.kodadi-spy-badge { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: var(--radius-pill); font-size: 12px; font-weight: 700; background: color-mix(in srgb, var(--ka-brass) 22%, var(--surface-2)); color: var(--ka-brass); border: var(--border-w) solid color-mix(in srgb, var(--ka-brass) 55%, transparent); }
+.kodadi-spy-badge[hidden], .kodadi-clock[hidden] { display: none; }
+.kodadi-play { display: grid; }
+.kodadi-play[hidden] { display: none; }
+
+/* Ceviz çerçeveli, tepe lambalı 3D istihbarat masası */
+.ka-table {
+  position: relative; isolation: isolate; display: grid; gap: 16px;
+  padding: 22px 24px 24px; margin: 10px 10px 16px; color: var(--ka-ink);
+  border-radius: 26px;
+  background:
+    radial-gradient(ellipse 68% 48% at 50% 24%, rgba(255, 240, 200, .12), transparent 68%),
+    radial-gradient(circle at 14% 12%, rgba(212, 55, 65, .1), transparent 40%),
+    radial-gradient(circle at 86% 12%, rgba(45, 112, 214, .1), transparent 40%),
+    repeating-radial-gradient(circle at 30% 20%, rgba(255, 255, 255, .016) 0 1px, transparent 1px 4px),
+    radial-gradient(ellipse at 50% 45%, var(--ka-felt) 0%, var(--ka-felt-mid) 58%, var(--ka-felt-dark) 100%);
+  box-shadow:
+    inset 0 0 0 2px rgba(0, 0, 0, .45),
+    inset 0 0 0 4px color-mix(in srgb, var(--ka-brass) 32%, transparent),
+    inset 0 0 70px rgba(0, 0, 0, .55),
+    0 0 0 10px var(--ka-wood),
+    0 0 0 11px var(--ka-wood-dark),
+    0 -2px 0 11px var(--ka-wood-light),
+    0 24px 48px rgba(0, 0, 0, .55),
+    0 8px 18px rgba(0, 0, 0, .38);
+  transition: box-shadow 400ms var(--ease);
+}
+.ka-table[data-turn="red"] {
+  box-shadow:
+    inset 0 0 0 2px rgba(0, 0, 0, .45),
+    inset 0 0 0 4px color-mix(in srgb, var(--ka-red) 55%, var(--ka-brass)),
+    inset 0 0 85px rgba(212, 55, 65, .18),
+    0 0 0 10px var(--ka-wood),
+    0 0 0 11px var(--ka-wood-dark),
+    0 -2px 0 11px var(--ka-wood-light),
+    0 24px 48px rgba(0, 0, 0, .55),
+    0 8px 18px rgba(0, 0, 0, .38);
+}
+.ka-table[data-turn="blue"] {
+  box-shadow:
+    inset 0 0 0 2px rgba(0, 0, 0, .45),
+    inset 0 0 0 4px color-mix(in srgb, var(--ka-blue) 55%, var(--ka-brass)),
+    inset 0 0 85px rgba(45, 112, 214, .18),
+    0 0 0 10px var(--ka-wood),
+    0 0 0 11px var(--ka-wood-dark),
+    0 -2px 0 11px var(--ka-wood-light),
+    0 24px 48px rgba(0, 0, 0, .55),
+    0 8px 18px rgba(0, 0, 0, .38);
+}
+.ka-table-btn {
+  background: rgba(255, 255, 255, .09); color: var(--ka-ink); border-color: rgba(255, 255, 255, .2);
+}
+.ka-table-btn:hover:where(:not(:disabled)) { background: rgba(255, 255, 255, .18); border-color: var(--ka-brass); }
+
+/* Kurulum ekranı — dosya klasörleri */
+.ka-setup { display: grid; gap: 16px; }
+.ka-setup[hidden] { display: none; }
+.ka-setup-hero { text-align: center; display: grid; gap: 6px; justify-items: center; }
+.ka-setup-stamp {
+  font: 800 10px/1 var(--font-display); letter-spacing: .22em; padding: 4px 12px; border-radius: var(--radius-pill);
+  color: var(--ka-brass); border: 1px solid color-mix(in srgb, var(--ka-brass) 45%, transparent);
+  background: rgba(0, 0, 0, .28);
+}
+.ka-setup-title { margin: 0; font: 700 clamp(18px, 3vw, 23px)/1.2 var(--font-display); color: var(--ka-ink); }
+.ka-setup-teams { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.ka-team-card {
+  position: relative; display: grid; gap: 12px; padding: 16px; border-radius: 16px; align-content: start;
+  background: linear-gradient(165deg, rgba(255, 255, 255, .08), rgba(0, 0, 0, .28));
+  border: 1.5px solid rgba(255, 255, 255, .14);
+  box-shadow: 0 12px 24px rgba(0, 0, 0, .32), inset 0 1px 0 rgba(255, 255, 255, .12);
+}
+.ka-team-card.red { border-color: color-mix(in srgb, var(--ka-red) 62%, transparent); background: linear-gradient(165deg, rgba(212, 55, 65, .22), rgba(0, 0, 0, .32)); }
+.ka-team-card.blue { border-color: color-mix(in srgb, var(--ka-blue) 62%, transparent); background: linear-gradient(165deg, rgba(45, 112, 214, .22), rgba(0, 0, 0, .32)); }
+.ka-team-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid rgba(255, 255, 255, .12); }
+.ka-team-head strong { font: 800 17px/1.1 var(--font-display); letter-spacing: .02em; }
+.ka-team-card.red .ka-team-head strong { color: #ff8088; }
+.ka-team-card.blue .ka-team-head strong { color: #82b8ff; }
+.ka-team-count { font-size: 12px; color: var(--ka-ink-dim); }
+.ka-seat-block { display: grid; gap: 7px; }
+.ka-seat-label { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 700; color: var(--ka-brass); text-transform: uppercase; letter-spacing: .08em; }
+.ka-seat-label .ic { width: 14px; height: 14px; }
+.ka-seat-list { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+.ka-seat-btn { background: rgba(255, 255, 255, .12); color: var(--ka-ink); border-color: rgba(255, 255, 255, .25); }
+.ka-seat-btn:hover:where(:not(:disabled)) { background: rgba(255, 255, 255, .22); border-color: var(--ka-brass); }
+.ka-chip { display: inline-flex; align-items: center; gap: 7px; padding: 4px 11px 4px 4px; border-radius: var(--radius-pill); background: rgba(0, 0, 0, .38); border: 1px solid rgba(255, 255, 255, .18); color: var(--ka-ink); font-size: 13px; }
+.ka-chip .avatar { width: 24px; height: 24px; font-size: 10px; flex: none; }
+.ka-chip.me { border-color: var(--ka-brass); font-weight: 700; }
+.ka-setup-actions {
+  display: flex; flex-wrap: wrap; gap: 10px; align-items: center; padding: 12px 14px; border-radius: 14px;
+  background: rgba(0, 0, 0, .32); border: 1px solid rgba(255, 255, 255, .12);
+}
+.ka-setup-hint { flex: 1; min-width: 200px; font-size: 12.5px; color: var(--ka-ink-dim); }
+
+/* Üst Takım Skorları (HUD) */
+.ka-hud { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.ka-hud[hidden] { display: none; }
+.ka-team-pill {
+  display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 16px; min-width: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, .34), rgba(0, 0, 0, .2));
+  border: 1.5px solid rgba(255, 255, 255, .1);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, .3);
+  transition: transform 280ms var(--ease), border-color 280ms var(--ease), box-shadow 280ms var(--ease);
+}
+.ka-team-pill.red .ka-score { background: linear-gradient(155deg, #ee515c, var(--ka-red-deep)); color: #fff; box-shadow: 0 4px 0 #5b0d14, 0 8px 16px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .35); }
+.ka-team-pill.blue .ka-score { background: linear-gradient(155deg, #4b90f5, var(--ka-blue-deep)); color: #fff; box-shadow: 0 4px 0 #0c2552, 0 8px 16px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .35); }
+.ka-team-pill.red.turn, .ka-team-pill.red.won { border-color: #ff6b74; transform: translateY(-2px); box-shadow: 0 0 0 2px var(--ka-red-glow), 0 0 26px var(--ka-red-glow), 0 10px 20px rgba(0, 0, 0, .4); }
+.ka-team-pill.blue.turn, .ka-team-pill.blue.won { border-color: #6ea8ff; transform: translateY(-2px); box-shadow: 0 0 0 2px var(--ka-blue-glow), 0 0 26px var(--ka-blue-glow), 0 10px 20px rgba(0, 0, 0, .4); }
+.ka-team-pill.rival { opacity: .82; }
+.ka-score { width: 46px; height: 46px; flex: none; display: grid; place-items: center; border-radius: 12px; font: 800 24px/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.ka-team-meta { display: grid; gap: 5px; min-width: 0; flex: 1; }
+.ka-team-title { display: flex; align-items: center; gap: 8px; font: 700 14px/1.1 var(--font-display); flex-wrap: wrap; }
+.ka-turn-tag { font-size: 11px; font-weight: 800; padding: 2px 9px; border-radius: var(--radius-pill); background: var(--ka-brass); color: #191610; letter-spacing: .03em; }
+.ka-roster { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+.ka-member { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 2px 8px; border-radius: var(--radius-pill); background: rgba(255, 255, 255, .08); color: var(--ka-ink-dim); border: 1px solid rgba(255, 255, 255, .1); }
+.ka-member.spy { color: var(--ka-brass); border-color: color-mix(in srgb, var(--ka-brass) 45%, transparent); font-weight: 700; }
+.ka-member.spy .ic { width: 12px; height: 12px; }
+.ka-member.me { background: rgba(255, 255, 255, .18); border-color: var(--ka-ink); color: #fff; font-weight: 700; }
+.ka-turns-left { font-size: 12px; font-weight: 700; color: var(--ka-brass); }
+
+/* Telgraf / İpucu Şeridi */
+.ka-banner {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 12px 16px; border-radius: 14px;
+  background: linear-gradient(180deg, rgba(0, 0, 0, .44), rgba(0, 0, 0, .28));
+  border: 1px solid rgba(255, 255, 255, .14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 8px 18px rgba(0, 0, 0, .28);
+}
+.ka-banner[hidden] { display: none; }
+.ka-clue-form { display: grid; gap: 8px; width: 100%; }
+.ka-clue-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.ka-clue-input {
+  flex: 1; min-width: 180px; font: 800 15px/1 var(--font-display); text-transform: uppercase; letter-spacing: .07em;
+  background: var(--ka-paper-1); color: var(--ka-paper-ink); border-color: var(--ka-paper-edge);
+}
+.ka-clue-input::placeholder { color: rgba(34, 29, 22, .45); font-weight: 500; text-transform: none; letter-spacing: 0; }
+.ka-count-pick { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.ka-count-btn { min-width: 34px; justify-content: center; font-variant-numeric: tabular-nums; background: rgba(255, 255, 255, .1); color: var(--ka-ink); border-color: rgba(255, 255, 255, .18); }
+.ka-count-btn.active { background: var(--ka-brass); color: #191610; border-color: transparent; font-weight: 800; }
+.ka-clue-err { color: #ff8088; font-size: 13px; font-weight: 700; }
+.ka-wait { font-size: 14px; color: var(--ka-ink-dim); letter-spacing: .01em; }
+.ka-clue-live { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.ka-clue-pill {
+  display: inline-flex; align-items: center; gap: 10px; padding: 6px 8px 6px 16px; border-radius: var(--radius-pill);
+  background: var(--ka-paper-1); color: var(--ka-paper-ink);
+  box-shadow: 0 3px 0 var(--ka-paper-edge), 0 8px 18px rgba(0, 0, 0, .35);
+}
+.ka-clue-word { font: 800 19px/1 var(--font-display); letter-spacing: .08em; }
+.ka-clue-num { display: inline-grid; place-items: center; min-width: 30px; height: 30px; padding: 0 7px; border-radius: var(--radius-pill); font: 800 16px/1 var(--font-display); color: #fff; }
+.ka-banner.red .ka-clue-num { background: linear-gradient(155deg, #ee515c, var(--ka-red-deep)); }
+.ka-banner.blue .ka-clue-num { background: linear-gradient(155deg, #4b90f5, var(--ka-blue-deep)); }
+.ka-clue-meta { font-size: 12.5px; color: var(--ka-ink-dim); }
+
+/* Sonuç şeridi */
+.ka-result {
+  display: grid; justify-items: center; gap: 5px; padding: 16px; border-radius: 16px; text-align: center;
+  background: linear-gradient(180deg, rgba(0, 0, 0, .45), rgba(0, 0, 0, .3));
+  border: 1.5px solid color-mix(in srgb, var(--ka-brass) 55%, transparent);
+  box-shadow: 0 12px 26px rgba(0, 0, 0, .4);
+}
+.ka-result[hidden] { display: none; }
+.ka-result-title { font: 800 clamp(22px, 4.5vw, 30px)/1.12 var(--font-display); color: var(--ka-brass); text-shadow: 0 2px 12px rgba(0, 0, 0, .45); }
+.ka-result-title.red { color: #ff7c84; }
+.ka-result-title.blue { color: #7bb6ff; }
+.ka-result .muted { color: var(--ka-ink-dim); }
+.ka-result .primary { margin-top: 6px; }
+
+/* Tahta + Casusbaşı Anahtar Kartı */
+.ka-stage { display: flex; gap: 18px; align-items: center; justify-content: center; }
+.ka-stage[hidden] { display: none; }
+.ka-scene {
+  flex: 1; min-width: 0;
+  padding: 4px 2px 10px;
+}
+.ka-board {
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 11px;
+}
+
+/* Fiziksel Kart */
+.ka-card {
+  position: relative; aspect-ratio: 1.52 / 1; min-height: 86px;
+  perspective: 900px;
+  user-select: none; outline: none;
+  transition: transform 200ms var(--ease);
+}
+.ka-card-inner {
+  position: relative; width: 100%; height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 520ms cubic-bezier(.22, 1.12, .36, 1);
+}
+.ka-card.revealed {
+  transform: scale(.96);
+}
+.ka-card.revealed .ka-card-inner {
+  transform: rotateY(180deg);
+}
+.ka-board.can-guess .ka-card:not(.revealed) { cursor: pointer; }
+.ka-board.can-guess .ka-card:not(.revealed):hover,
+.ka-board.can-guess .ka-card:not(.revealed):focus-visible {
+  transform: translateY(-4px);
+  z-index: 6;
+}
+.ka-card.key-hover {
+  transform: translateY(-4px) scale(1.03);
+  z-index: 8;
+}
+.ka-card.key-hover .ka-front {
+  box-shadow: 0 5px 0 var(--ka-paper-edge), 0 0 0 3px var(--ka-brass), 0 0 28px rgba(217, 181, 108, .7), 0 16px 28px rgba(0, 0, 0, .55);
+}
+
+.ka-face {
+  position: absolute; inset: 0; border-radius: 11px;
+  backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  overflow: hidden;
+}
+
+/* ÖN YÜZ: Kapalı kartlar HER ZAMAN parlak krem/fildişi dosya kartıdır (masadan yüksekte durur) */
+.ka-front {
+  display: grid; grid-template-rows: minmax(16px, auto) 1fr minmax(22px, auto);
+  padding: 8px 7px 6px; gap: 3px;
+  color: var(--ka-paper-ink);
+  background: linear-gradient(160deg, var(--ka-paper-1) 0%, var(--ka-paper-2) 100%);
+  border: 1.5px solid rgba(255, 255, 255, .82);
+  box-shadow:
+    0 6px 0 var(--ka-paper-edge),
+    0 12px 22px rgba(0, 0, 0, .5),
+    inset 0 0 0 3px rgba(155, 134, 98, .2),
+    inset 0 1px 0 rgba(255, 255, 255, .95);
+  transition: box-shadow 240ms var(--ease), border-color 240ms var(--ease);
+}
+/* Üst rol şeridi (yalnız casusbaşı görünümündeki kapalı kartlarda belirir) */
+.ka-front::before {
+  content: ''; position: absolute; left: 0; right: 0; top: 0; height: 0; pointer-events: none;
+}
+/* Diagonal ışık parlaması */
+.ka-front::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(115deg, transparent 28%, rgba(255, 255, 255, .62) 46%, transparent 64%);
+  translate: -130% 0; transition: translate 560ms var(--ease);
+}
+.ka-board.can-guess .ka-card:not(.revealed):hover .ka-front::after { translate: 130% 0; }
+.ka-card.marked-me:not(.revealed) .ka-front {
+  border-color: var(--ka-brass);
+  box-shadow: 0 6px 0 #9f7c37, 0 0 0 2.5px var(--ka-brass), 0 12px 24px rgba(0, 0, 0, .5);
+}
+
+/* Kelime plakası */
+.ka-plate {
+  display: grid; place-items: center; padding: 3px 5px; border-radius: 6px;
+  background: rgba(255, 255, 255, .78);
+  border: 1px solid rgba(110, 92, 64, .22);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9);
+}
+.ka-word {
+  text-align: center; font: 800 clamp(10px, 1.25vw, 14px)/1.12 var(--font-display);
+  letter-spacing: .045em; word-break: break-word; color: var(--ka-paper-ink);
+}
+
+/* Casusbaşı ön yüzü: kart gövdesi PARLAK KREM KAĞIT kalır; yalnız üst şerit + renkli çerçeve + köşe rozeti gizli rolü söyler.
+   Böylece kapalı (krem) kart ile açılmış (dolu renkli mühür) kart ilk bakışta şaşmaz biçimde ayrılır. */
+.ka-card.hinted .ka-front::before { height: 6px; }
+.ka-card.hinted.role-red .ka-front {
+  border: 2px solid var(--ka-red);
+  box-shadow: 0 6px 0 var(--ka-paper-edge), 0 12px 20px rgba(0, 0, 0, .48), inset 0 0 0 2px rgba(212, 55, 65, .14);
+}
+.ka-card.hinted.role-red .ka-front::before { background: var(--ka-red); }
+.ka-card.hinted.role-blue .ka-front {
+  border: 2px solid var(--ka-blue);
+  box-shadow: 0 6px 0 var(--ka-paper-edge), 0 12px 20px rgba(0, 0, 0, .48), inset 0 0 0 2px rgba(45, 112, 214, .14);
+}
+.ka-card.hinted.role-blue .ka-front::before { background: var(--ka-blue); }
+.ka-card.hinted.role-neutral .ka-front {
+  border: 2px dashed #9b8865;
+}
+.ka-card.hinted.role-neutral .ka-front::before { background: #a79471; height: 4px; }
+.ka-card.hinted.role-assassin .ka-front {
+  background: linear-gradient(160deg, #272936 0%, #12131a 100%);
+  border: 2px solid var(--ka-assassin-edge);
+  box-shadow: 0 6px 0 #07080c, 0 0 0 2px rgba(255, 71, 90, .45), 0 12px 24px rgba(0, 0, 0, .65);
+}
+.ka-card.hinted.role-assassin .ka-front::before {
+  height: 7px;
+  background: repeating-linear-gradient(-45deg, #101117 0 7px, var(--ka-assassin-edge) 7px 14px);
+}
+.ka-card.hinted.role-assassin .ka-plate {
+  background: var(--ka-paper-1);
+  border-color: rgba(255, 71, 90, .55);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .4);
+}
+.ka-card.hinted.role-assassin .ka-role-dot.assassin {
+  padding: 0 7px; letter-spacing: .06em; font-size: 9px;
+}
+
+/* ARKA YÜZ: Açılmış kart — masaya gömülü, tam renkli ajan kapağı + belirgin ✓ mührü + altta soluk kelime */
+.ka-back {
+  transform: rotateY(180deg);
+  display: grid; grid-template-rows: auto 1fr auto;
+  padding: 6px 7px 6px;
+}
+.ka-back-top {
+  position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 4px;
+}
+.ka-back-seal {
+  font: 800 8.5px/1 var(--font-display); letter-spacing: .12em;
+  padding: 3px 6px; border-radius: var(--radius-pill);
+  background: rgba(0, 0, 0, .3); border: 1px solid rgba(255, 255, 255, .28);
+}
+.ka-back-check {
+  width: 20px; height: 20px; flex: none; display: inline-grid; place-items: center;
+  border-radius: var(--radius-round); font-size: 11px; font-weight: 900;
+  background: rgba(255, 255, 255, .92); color: #16181f;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, .32);
+}
+.ka-back-emblem {
+  position: relative; z-index: 1; display: grid; place-items: center; pointer-events: none;
+  font-size: clamp(22px, 3vw, 34px); line-height: 1; opacity: .34;
+}
+.ka-back-foot {
+  position: relative; z-index: 2; display: flex; align-items: baseline; justify-content: space-between; gap: 6px;
+  padding: 3px 6px; border-radius: 6px; background: rgba(0, 0, 0, .28);
+}
+.ka-back-word {
+  font: 700 clamp(9px, 1.05vw, 11.5px)/1.1 var(--font-display);
+  letter-spacing: .04em; opacity: .82; text-decoration: line-through; text-decoration-color: rgba(255, 255, 255, .45);
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  transition: opacity 180ms var(--ease);
+}
+.ka-card.revealed:hover .ka-back-word { opacity: 1; text-decoration: none; }
+.ka-back-by {
+  font-size: 9.5px; opacity: .72; flex: none;
+  max-width: 48%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+
+.ka-card.role-red .ka-back {
+  color: #fff;
+  background: radial-gradient(circle at 30% 20%, #de414d, var(--ka-red) 48%, #701018 100%);
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, .38), inset 0 0 0 2.5px rgba(255, 232, 185, .36), 0 2px 6px rgba(0, 0, 0, .45);
+}
+.ka-card.role-red .ka-back-check { color: var(--ka-red-deep); }
+.ka-card.role-blue .ka-back {
+  color: #fff;
+  background: radial-gradient(circle at 30% 20%, #3d82eb, var(--ka-blue) 48%, #102e63 100%);
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, .38), inset 0 0 0 2.5px rgba(215, 235, 255, .36), 0 2px 6px rgba(0, 0, 0, .45);
+}
+.ka-card.role-blue .ka-back-check { color: var(--ka-blue-deep); }
+.ka-card.role-neutral .ka-back {
+  color: #211c12;
+  background: radial-gradient(circle at 30% 20%, #b7a47f, #8e7b59 60%, #6b5c41 100%);
+  box-shadow: inset 0 2px 10px rgba(0, 0, 0, .34), inset 0 0 0 2px rgba(255, 248, 228, .22), 0 2px 5px rgba(0, 0, 0, .38);
+}
+.ka-card.role-neutral .ka-back-seal { background: rgba(33, 28, 18, .2); border-color: rgba(33, 28, 18, .3); color: #1d1810; }
+.ka-card.role-neutral .ka-back-foot { background: rgba(33, 28, 18, .18); }
+.ka-card.role-neutral .ka-back-word { text-decoration-color: rgba(33, 28, 18, .45); }
+.ka-card.role-neutral .ka-back-check { background: rgba(33, 28, 18, .75); color: #ebe0c8; }
+.ka-card.role-assassin .ka-back {
+  color: #fff;
+  background: radial-gradient(circle at 50% 35%, #262833, #0b0c10 78%);
+  border: 2px solid var(--ka-assassin-edge);
+  box-shadow: inset 0 2px 12px rgba(0, 0, 0, .65), 0 0 24px rgba(255, 71, 90, .55);
+}
+.ka-card.role-assassin .ka-back-seal { background: var(--ka-assassin-edge); color: #fff; border-color: transparent; }
+.ka-card.role-assassin .ka-back-check { background: var(--ka-assassin-edge); color: #fff; }
+.ka-card.role-assassin .ka-back-emblem { color: var(--ka-assassin-edge); opacity: .75; }
+
+.ka-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 4px; min-height: 16px; }
+.ka-marks { display: flex; flex-wrap: wrap; gap: 3px; min-width: 0; }
+.ka-mark {
+  font-size: 9.5px; font-weight: 800; padding: 1px 6px; border-radius: var(--radius-pill);
+  background: #23201b; color: #f6f0e2; max-width: 78px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, .25);
+}
+.ka-mark.me { background: var(--ka-brass); color: #191610; }
+.ka-role-dot { flex: none; min-width: 17px; height: 17px; padding: 0 4px; display: inline-grid; place-items: center; border-radius: var(--radius-pill); font-size: 10px; font-weight: 800; line-height: 1; box-shadow: 0 1px 3px rgba(0, 0, 0, .25); }
+.ka-role-dot.red { background: var(--ka-red); color: #fff; }
+.ka-role-dot.blue { background: var(--ka-blue); color: #fff; }
+.ka-role-dot.neutral { background: var(--ka-neutral-deep); color: #fff; }
+.ka-role-dot.assassin { background: var(--ka-assassin-edge); color: #fff; }
+
+.ka-card-foot { display: flex; align-items: flex-end; justify-content: flex-end; min-height: 21px; }
+.ka-open-btn {
+  display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px; min-height: 21px;
+  font-size: 10.5px; font-weight: 800; border-radius: var(--radius-pill);
+  background: #252019; color: var(--ka-paper-1); border: 1px solid rgba(217, 181, 108, .55);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, .28);
+  opacity: .76; transition: opacity 180ms var(--ease), transform 180ms var(--ease), background 180ms var(--ease);
+}
+.ka-open-btn .ic { width: 11px; height: 11px; }
+.ka-card:hover .ka-open-btn, .ka-card.has-marks .ka-open-btn, .ka-open-btn:focus-visible { opacity: 1; }
+.ka-open-btn:hover { background: var(--ka-brass); color: #18140d; border-color: transparent; transform: scale(1.06); }
+
+/* Casusbaşı Masaüstü Anahtar Kartı */
+.ka-keycard {
+  flex: none; width: 158px; display: grid; gap: 8px; padding: 12px; border-radius: 16px;
+  background: linear-gradient(165deg, #252831, #13151b);
+  border: 2px solid #3a3e4d;
+  box-shadow: 0 12px 26px rgba(0, 0, 0, .55), 0 5px 0 #0a0b0f, inset 0 1px 0 rgba(255, 255, 255, .14);
+}
+.ka-keycard[hidden] { display: none; }
+.ka-keycard.starter-red { border-color: color-mix(in srgb, var(--ka-red) 75%, #3a3e4d); box-shadow: 0 12px 26px rgba(0, 0, 0, .55), 0 6px 0 #0a0b0f, 0 0 20px rgba(212, 55, 65, .28); }
+.ka-keycard.starter-blue { border-color: color-mix(in srgb, var(--ka-blue) 75%, #3a3e4d); box-shadow: 0 12px 26px rgba(0, 0, 0, .55), 0 6px 0 #0a0b0f, 0 0 20px rgba(45, 112, 214, .28); }
+.ka-key-head { display: flex; align-items: center; justify-content: center; gap: 5px; font: 700 11px/1 var(--font-display); letter-spacing: .06em; text-transform: uppercase; color: var(--ka-brass); }
+.ka-key-head .ic { width: 13px; height: 13px; }
+.ka-key-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; padding: 6px; border-radius: 10px; background: #0c0d11; box-shadow: inset 0 2px 6px rgba(0, 0, 0, .65); }
+.ka-key-cell {
+  aspect-ratio: 1; border-radius: 4px; display: grid; place-items: center;
+  font-size: 10px; font-weight: 800; cursor: pointer;
+  transition: transform 160ms var(--ease), opacity 160ms var(--ease);
+}
+.ka-key-cell:hover { transform: scale(1.22); z-index: 2; }
+.ka-key-cell.role-red { background: var(--ka-red); color: #fff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35); }
+.ka-key-cell.role-blue { background: var(--ka-blue); color: #fff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35); }
+.ka-key-cell.role-neutral { background: var(--ka-neutral); color: #262015; }
+.ka-key-cell.role-assassin { background: #090a0e; color: #fff; box-shadow: inset 0 0 0 2px var(--ka-assassin-edge), 0 0 8px rgba(255, 71, 90, .45); }
+.ka-key-cell.open { opacity: .24; filter: grayscale(.55) brightness(.65); box-shadow: inset 0 2px 5px rgba(0, 0, 0, .75); }
+.ka-key-foot { text-align: center; font-size: 11px; color: var(--ka-ink-dim); }
+
+/* İpucu ve hamle geçmişi */
+.ka-log {
+  display: flex; flex-wrap: wrap; gap: 6px; padding: 9px 11px; border-radius: 12px;
+  background: rgba(0, 0, 0, .3); border: 1px solid rgba(255, 255, 255, .1);
+  max-height: 98px; overflow-y: auto;
+}
+.ka-log[hidden] { display: none; }
+.ka-log-item { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: var(--radius-pill); background: rgba(255, 255, 255, .08); border: 1px solid rgba(255, 255, 255, .1); color: var(--ka-ink); font-size: 12px; }
+.ka-log-dot { width: 8px; height: 8px; border-radius: var(--radius-round); flex: none; background: var(--ka-ink-dim); }
+.ka-log-dot.red { background: var(--ka-red); }
+.ka-log-dot.blue { background: var(--ka-blue); }
+.ka-log-dot.neutral { background: var(--ka-neutral); }
+.ka-log-dot.assassin { background: var(--ka-assassin-edge); }
+
+@media (max-width: 980px) {
+  .ka-stage { flex-direction: column; }
+  .ka-scene { width: 100%; }
+  .ka-keycard { width: min(240px, 100%); }
+}
+@media (max-width: 720px) {
+  .ka-table { padding: 14px 10px 16px; margin: 4px 0 8px; border-radius: 18px; box-shadow: inset 0 0 0 2px rgba(0, 0, 0, .4), 0 0 0 5px var(--ka-wood), 0 12px 26px rgba(0, 0, 0, .45); }
+  .ka-setup-teams, .ka-hud { grid-template-columns: 1fr; }
+  .ka-board { gap: 6px; }
+  .ka-card { aspect-ratio: auto; min-height: 76px; }
+  .ka-front { padding: 4px; box-shadow: 0 3px 0 var(--ka-paper-edge), 0 6px 12px rgba(0, 0, 0, .4); }
+  .ka-word, .ka-back-word { font-size: clamp(9.5px, 2.5vw, 12px); letter-spacing: .01em; }
+  .ka-open-btn { opacity: 1; padding: 2px 6px; font-size: 9.5px; }
+  .ka-back-seal { font-size: 7.5px; letter-spacing: .08em; padding: 2px 4px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ka-card, .ka-card-inner, .ka-front::after { transition: none; }
 }
