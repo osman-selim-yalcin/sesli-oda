@@ -486,6 +486,7 @@ function getRoom(code) {
       xox: null, // ittirmeli XOX (games/xox.js)
       dorttas: null, // Dört Taş (games/dorttas.js)
       duvar: null, // Duvar (games/duvar.js)
+      kodadi: null, // Kod Adı / Codenames (games/kodadi.js)
       kart: {}, // kağıt oyunları (games/kart.js): blackjack, arasinda, poker, pisti, batak, kemal
       memoryLog: shared.memoryLog,
       klotskiLog: shared.klotskiLog,
@@ -850,7 +851,7 @@ function enterRoom(socket, account, clientId, roomId, home = roomId) {
   if (pendingHome && pendingHome !== home && !rooms.get(pendingHome) && !merge.partnerOf(pendingHome)) sweepMutes(pendingHome);
   roomsChanged();
   const homeReg = (home !== roomCode && roomStore.get(home)) || reg;
-  return { rejoined, id: socket.id, epoch, room: roomStore.view(reg, account), home: roomStore.view(homeReg, account), modMuted, color, peers, media: mediaState(room), videos: videos.list(room.code), sharer: room.sharer, chat: room.chat, history: room.history, customSfx: customSfxList(room), tierLists: room.tierLists.map(tierListView), timing: timingView(room), dino: room.dino, dinoBoard: room.dinoBoard, bot: room.bot, oneriler: oneriView(), kelimePool: room.kelimePool, kelime: kelimeView(room.kelime, name), memory: memoryView(room.memory), sayi: sayiView(room.sayi, name), hedef: hedef.view(room.hedef, name), hedefBoard: hedef.board(), takimada: room.takimada, yedikapi: kutu.yedikapiView(room.yedikapi, name), yedikapiInventory: true, yorunge: room.yorunge, kural: kural.view(room.kural, name), mantik: mantik.view(room.mantik, name), mantikBoard: boards.mantikBoard(), okumaBoard: boards.okumaBoard(), duelBoards: boards.duelBoards(), daktilo: daktilo.view(room.daktilo), daktiloBoard: daktilo.board(), xox: xox.view(room.xox), dorttas: dorttas.view(room.dorttas), duvar: duvar.view(room.duvar), yapboz: yapboz.summaries(room.code), besharf: besharf.view(name), kart: kartGames.views(room, name), memoryBoard: memoryBoard(room), klotski: { levels: KLOTSKI_LEVELS, board: klotskiBoard(room) }, radio: radioView(room), lobbies: room.lobbies, profiles: accounts.profiles() };
+  return { rejoined, id: socket.id, epoch, room: roomStore.view(reg, account), home: roomStore.view(homeReg, account), modMuted, color, peers, media: mediaState(room), videos: videos.list(room.code), sharer: room.sharer, chat: room.chat, history: room.history, customSfx: customSfxList(room), tierLists: room.tierLists.map(tierListView), timing: timingView(room), dino: room.dino, dinoBoard: room.dinoBoard, bot: room.bot, oneriler: oneriView(), kelimePool: room.kelimePool, kelime: kelimeView(room.kelime, name), memory: memoryView(room.memory), sayi: sayiView(room.sayi, name), hedef: hedef.view(room.hedef, name), hedefBoard: hedef.board(), takimada: room.takimada, yedikapi: kutu.yedikapiView(room.yedikapi, name), yedikapiInventory: true, yorunge: room.yorunge, kural: kural.view(room.kural, name), mantik: mantik.view(room.mantik, name), mantikBoard: boards.mantikBoard(), okumaBoard: boards.okumaBoard(), duelBoards: boards.duelBoards(), daktilo: daktilo.view(room.daktilo), daktiloBoard: daktilo.board(), xox: xox.view(room.xox), dorttas: dorttas.view(room.dorttas), duvar: duvar.view(room.duvar), kodadi: kodadi.view(room.kodadi, name), yapboz: yapboz.summaries(room.code), besharf: besharf.view(name), kart: kartGames.views(room, name), memoryBoard: memoryBoard(room), klotski: { levels: KLOTSKI_LEVELS, board: klotskiBoard(room) }, radio: radioView(room), lobbies: room.lobbies, profiles: accounts.profiles() };
 }
 
 // Soketi bulunduğu odadan çıkarır (soket bağlı kalabilir). grace: sayfa yenilemesi için "ayrıldı"
@@ -899,6 +900,7 @@ function leaveRoom(socket, { grace, quiet = false }) {
     xox.left(current, user.name);
     dorttas.left(current, user.name);
     duvar.left(current, user.name);
+    kodadi.left(current, user.name);
     kartGames.left(current, user.name);
     for (const game of Object.keys(current.lobbies)) leaveLobby(current, game, user.name);
   };
@@ -948,6 +950,7 @@ function dropRoom(roomCode) {
   xox.clear(roomCode);
   dorttas.clear(roomCode);
   duvar.clear(roomCode);
+  kodadi.clear(roomCode);
   kartGames.clear(roomCode);
   sweepMutes(roomCode); // bu kökenli susturmalar odanın canlı durumuyla gider (yenileme payındakiler dönene kadar kalır)
   rooms.delete(roomCode);
@@ -1899,13 +1902,17 @@ io.on('connection', (socket) => {
   socket.on('lobby:leave', lobbyAction((room, name, game) => leaveLobby(room, game, name)));
 
   // Kurallar: tur sayısı (yarış) kuranındır; kelimede anlatıcı koltuğunu lobideki herkes alabilir.
-  socket.on('lobby:opts', lobbyAction((room, name, game, { rounds, narrator, numbers, colors, digits, level, secs, target }) => {
+  socket.on('lobby:opts', lobbyAction((room, name, game, { rounds, narrator, numbers, colors, digits, level, secs, target, lang }) => {
     const lobby = room.lobbies[game];
     if (!lobby?.players.includes(name)) return;
     if (kartGames.KEYS.includes(game) && name === lobby.host) return (kartGames.lobbyOpts(lobby, game, { rounds, target }), sendLobbies(room));
     if (game === 'mantik') mantik.lobbyOpts(lobby, name, { level });
     if (game === 'dorttas' && name === lobby.host && dorttas.LEVELS.includes(level)) lobby.opts.level = level;
     if (game === 'duvar' && name === lobby.host && duvar.LEVELS.includes(level)) lobby.opts.level = level;
+    if (game === 'kodadi' && name === lobby.host) {
+      if (kodadi.LANGS.includes(lang)) lobby.opts.lang = lang;
+      if (secs !== undefined && kodadi.TIMERS.includes(Number(secs))) lobby.opts.secs = Number(secs);
+    }
     if (game === 'daktilo' && name === lobby.host && daktilo.DURATIONS.includes(secs)) lobby.opts.secs = secs;
     if (game === 'race' && name === lobby.host && RACE_ROUNDS.includes(rounds)) lobby.opts.rounds = rounds;
     if (game === 'hedef' && name === lobby.host && hedef.ROUNDS.includes(rounds)) lobby.opts.rounds = rounds;
@@ -2016,6 +2023,7 @@ io.on('connection', (socket) => {
   xox.bind(socket, () => code); // İttirmeli XOX (games/xox.js)
   dorttas.bind(socket, () => code); // Dört Taş (games/dorttas.js)
   duvar.bind(socket, () => code); // Duvar (games/duvar.js)
+  kodadi.bind(socket, () => code); // Kod Adı / Codenames (games/kodadi.js)
   yapboz.bind(socket, () => code); // Yapboz (games/yapboz.js)
   besharf.bind(socket, () => code); // Beş Harf (games/besharf.js)
   boards.bind(socket, () => code); // Hızlı okuma sonuçları (games/boards.js)
@@ -2355,6 +2363,7 @@ function gameRunning(room, game) {
   if (game === 'xox') return xox.running(room);
   if (game === 'dorttas') return dorttas.running(room);
   if (game === 'duvar') return duvar.running(room);
+  if (game === 'kodadi') return kodadi.running(room);
   if (kartGames.KEYS.includes(game)) return kartGames.running(room, game);
   return Boolean(room.kelime && room.kelime.phase !== 'done');
 }
@@ -2373,6 +2382,7 @@ function lastPlayers(room, game) {
       : game === 'xox' ? room.xox?.players
       : game === 'dorttas' ? room.dorttas?.players
       : game === 'duvar' ? room.duvar?.players
+      : game === 'kodadi' ? room.kodadi?.players
       : kartGames.KEYS.includes(game) ? kartGames.players(room, game)
         : room.kelime?.players.map((p) => p.name);
   const here = lobbyHere(room);
@@ -2412,6 +2422,7 @@ const LOBBY_GAMES = {
   xox: { label: 'İttirmeli XOX', min: 1, max: 2, opts: {}, start: (room, by, players) => xox.start(room, by, players) },
   dorttas: { label: 'Dört Taş', min: 1, max: 2, opts: { level: 'orta' }, start: (room, by, players, opts) => dorttas.start(room, by, players, opts) },
   duvar: { label: 'Duvar', min: 1, max: 2, opts: { level: 'orta' }, start: (room, by, players, opts) => duvar.start(room, by, players, opts) },
+  kodadi: { label: 'Kod Adı', min: 2, max: MAX_USERS + 1, opts: { lang: 'tr', secs: 0 }, start: (room, by, players, opts) => kodadi.start(room, by, players, opts) },
   kelime: { label: 'kelime', min: 2, max: KELIME_PLAYERS, opts: { narrator: null }, start: (room, by, players, opts) => startKelime(room, by, players, opts.narrator) },
 };
 
@@ -3358,6 +3369,8 @@ const dorttas = require('./games/dorttas').create({ io, rooms, getRoom, postSyst
 // Duvar: games/duvar.js (kurallar public/duvar-core.js)
 const yapboz = require('./games/yapboz').create({ io, getRoom, postSystem, store, IMAGE_TYPES, IMAGE_MAX_BYTES: YAPBOZ_MAX_BYTES }); // Yapboz (ortak, kalıcı)
 const duvar = require('./games/duvar').create({ io, rooms, getRoom, postSystem, rand, BOT, onDone: (game) => boards.duelDone('duvar', game) });
+// Kod Adı / Codenames: games/kodadi.js
+const kodadi = require('./games/kodadi').create({ io, rooms, getRoom, postSystem, rand, BOT });
 // Beş Harf (günlük kelime): games/besharf.js
 const besharf = require('./games/besharf').create({ io, getRoom, postSystem, BOT, store, SHARED, JOINED });
 // Kağıt oyunları (Blackjack, Arasında, Texas Hold'em, Pişti, Batak, Kemal): games/kart.js

@@ -189,6 +189,18 @@ const ICONS = {
     <rect p="T" x="6" y="19" width="10" height="10" rx="3"/>
     <rect p="T" x="6" y="31.5" width="10" height="10" rx="3"/>
     <path d="M21.5 11.5h.01M28 11.5h.01M34.5 11.5h.01M21.5 24h.01M28 24h.01M21.5 36.5h.01"/>`,
+  // Kod Adı: gizli ajan 3×3 anahtar kartı ve kilitli siyah kare
+  kodadi: `
+    <rect p="if" x="6" y="7" width="36" height="34" rx="5"/>
+    <rect p="T" x="11" y="12" width="7" height="7" rx="1.5"/>
+    <rect p="F" x="20.5" y="12" width="7" height="7" rx="1.5"/>
+    <rect p="T" x="30" y="12" width="7" height="7" rx="1.5"/>
+    <rect p="F" x="11" y="20.5" width="7" height="7" rx="1.5"/>
+    <rect p="I" x="20.5" y="20.5" width="7" height="7" rx="1.5"/>
+    <rect p="F" x="30" y="20.5" width="7" height="7" rx="1.5"/>
+    <rect p="T" x="11" y="29" width="7" height="7" rx="1.5"/>
+    <rect p="F" x="20.5" y="29" width="7" height="7" rx="1.5"/>
+    <rect p="T" x="30" y="29" width="7" height="7" rx="1.5"/>`,
   // Oyun öner: ampul ve artı
   oner: `
     <path p="if" d="M18.5 34c0-3.2-1.4-4.8-3.4-6.8A12.5 12.5 0 1 1 32.9 27.2c-2 2-3.4 3.6-3.4 6.8z"/>
