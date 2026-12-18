@@ -861,6 +861,45 @@ test('setler: Yabancı yeni tur — önceki turun rol kartları ellerden, masada
   assert.equal(desteler[0].kartlar.length, 4);
 });
 
+test('setler: yeni oyun eski oyunun parçalarını kaldırır; elle eklenenler kalır', () => {
+  const st = S.create();
+  S.ekle(st, 'Ali', { tur: 'set', set: 'magara', kisi: 2 }, seeded(2));
+  assert.ok(st.items.some((b) => b.tur === 'figur'));
+  // Eski oyundan bir kart elde, bir kart masada; bir rol kartı iskambil destesine karışmış.
+  const deste = st.items.find((b) => b.tur === 'deste');
+  S.cek(st, 'Ali', deste.id, 'el');
+  S.cek(st, 'Veli', deste.id, { x: 40, z: 40 });
+  const isk = S.ekle(st, 'Ali', { tur: 'deste', x: -60, z: 40 }, seeded(3)).id;
+  S.cek(st, 'Ali', isk, 'el');
+  st.items.find((b) => b.id === isk).kartlar.unshift({ k: deste.kartlar[0].k });
+  // Elle eklenenler: pul, zar, figür, iskambil kartı (elde).
+  const pul = S.ekle(st, 'Ali', { tur: 'pul', renk: 1 }).id;
+  const zar = S.ekle(st, 'Ali', { tur: 'zar' }, seeded(4)).id;
+  const figur = S.ekle(st, 'Ali', { tur: 'figur', sekil: 'piyon', renk: 3 }).id;
+  const elle = new Set([pul, zar, figur, isk]);
+  const iskEl = st.items.find((b) => b.tur === 'kart' && b.sahip === 'Ali' && !b.kod.k).id;
+  const r = S.ekle(st, 'Ali', { tur: 'set', set: 'meclis', kisi: 5 }, seeded(5));
+  assert.equal(r.error, undefined);
+  const yeni = new Set(r.idler);
+  const eski = st.items.filter((b) => !yeni.has(b.id) && !elle.has(b.id) && b.id !== iskEl);
+  assert.deepEqual(eski, []);
+  for (const id of elle) assert.ok(st.items.find((b) => b.id === id), id);
+  assert.equal(st.items.find((b) => b.id === isk).kartlar.length, 51); // karışan rol kartı düştü
+  assert.ok(st.items.find((b) => b.id === iskEl)); // eldeki iskambil kartı kalır
+  assert.ok(!st.items.some((b) => b.tur === 'kart' && b.kod.k && !b.kod.k.startsWith('mc-')));
+});
+
+test('setler: setle gelen figür işareti kayıttan döner, görünüme girmez', () => {
+  const st = S.create();
+  S.ekle(st, 'Ali', { tur: 'set', set: 'vampir', kisi: 8 });
+  const f = st.items.find((b) => b.tur === 'figur');
+  assert.equal(f.oyun, true);
+  assert.equal(S.decode(S.encode(st)).items.find((b) => b.id === f.id).oyun, true);
+  assert.equal('oyun' in S.view(st, 'Ali').bilesenler.find((b) => b.id === f.id), false);
+  const elle = S.ekle(st, 'Ali', { tur: 'figur', sekil: 'ev', renk: 2 }).id;
+  assert.equal('oyun' in S.decode(S.encode(st)).items.find((b) => b.id === elle), false);
+});
+
 test('setler: sınır aşılırsa set hiç eklenmez', () => {
   const st = S.create();
   for (let i = 0; i < S.LIMIT.BILESEN - 3; i++) S.ekle(st, 'Ali', { tur: 'pul', renk: 0 });

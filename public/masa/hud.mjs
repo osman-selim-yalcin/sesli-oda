@@ -281,11 +281,12 @@ export function kur(kap, { ag, cizim, kamera, ben: benAl, toast = () => {}, otur
       if (sonuc(r) && detay === perde) setKapat(true);
     };
     if (st.yeniTur && masaSeti?.id === st.id) alt.append(dugme('Yeni tur', () => kur(true), 'sm', { title: 'Önceki turun rol kartlarını toplar, yeni gizli yerle rol destesini koyar' }));
-    // Dolu masanın üstüne set eklemeyi ikinci bir tıkla doğrula.
+    // Yeni oyun eski oyunun parçalarını (set kartları, ellerdekiler dahil; setle gelen zar ve figürler) kaldırır:
+    // masada parça varsa ikinci bir tıkla doğrula. Elle eklenen parçalar ve resimler kalır.
     let kurOnay = 0;
     const kurDugme = dugme('Oyunu kur', () => {
-      if (durumSon.bilesenler.some((b) => b.tur !== 'el' && !b.sahip) && !kurOnay) {
-        kurDugme.textContent = 'Masa dolu — üstüne kur';
+      if (durumSon.bilesenler.length && !kurOnay) {
+        kurDugme.textContent = 'Eski oyunu kaldır ve kur';
         kurDugme.classList.add('tehlike');
         kurOnay = setTimeout(() => { kurOnay = 0; kurDugme.textContent = 'Oyunu kur'; kurDugme.classList.remove('tehlike'); }, ONAY_MS);
         return;

@@ -91,27 +91,38 @@ function ekleZar(st, spec, rnd) {
   return adet > 1 ? { id: idler[0], idler } : { id: idler[0] };
 }
 
+// Masadan, verilen kartları (ellerde, masada, destelerde) ve `parca(b)` doğru olan parçaları çıkarır; yeni dizi döner.
+// Destenin yalnız o kartları düşer, boşalan deste silinir.
+function ayikla(items, kart, parca = () => false) {
+  const kalan = [];
+  for (const b of items) {
+    if (parca(b)) continue;
+    if (b.tur === 'kart' && kart(b.kod)) continue;
+    if (b.tur === 'deste' && b.kartlar.some(kart)) {
+      const kartlar = b.kartlar.filter((k) => !kart(k));
+      if (kartlar.length) kalan.push({ ...b, kartlar });
+      continue;
+    }
+    kalan.push(b);
+  }
+  return kalan;
+}
+
 // Hazır seti kurar (setler.js): desteler karışık, yerleri setin verdiği konumlar (masaya kırpılır).
-// Yeni tur: önce önceki turun turluk kartları (ellerde, masada, destelerde) toplanıp kaldırılır, boşalan deste silinir.
-// Sınır aşılırsa hiçbir şey değişmez. Dönüş { id, idler, kisi }.
+// Yeni oyun: önce masadaki eski oyunun parçaları kalkar: set kartları (ellerde, masada, destelerde) ile setle gelen
+// zar ve figürler (`oyun` işaretli). Elle eklenen iskambil, pul, zar, figür ve resimler kalır.
+// Yeni tur: yalnız önceki turun turluk kartları toplanıp kaldırılır. Sınır aşılırsa hiçbir şey değişmez.
+// Dönüş { id, idler, kisi }.
 function ekleSet(st, spec, rnd) {
   const yeniTur = spec.yeniTur === true;
   const r = setParcalari(spec.set, spec.kisi, { rnd, yeniTur, renkler: spec.renkler });
   if (r.error) return r;
-  let kalan = st.items;
+  let kalan;
   if (yeniTur) {
     const eski = turKartlari(spec.set);
-    const turluk = (k) => !!k && typeof k.k === 'string' && eski.has(k.k);
-    kalan = [];
-    for (const b of st.items) {
-      if (b.tur === 'kart' && turluk(b.kod)) continue;
-      if (b.tur === 'deste' && b.kartlar.some(turluk)) {
-        const kartlar = b.kartlar.filter((k) => !turluk(k));
-        if (kartlar.length) kalan.push({ ...b, kartlar });
-        continue;
-      }
-      kalan.push(b);
-    }
+    kalan = ayikla(st.items, (k) => !!k && typeof k.k === 'string' && eski.has(k.k));
+  } else {
+    kalan = ayikla(st.items, (k) => !!k && setKartiMi(k.k), (b) => b.oyun === true);
   }
   if (kalan.length + r.parcalar.length > LIMIT.BILESEN) return sinirDolu();
   const yeniKart = r.parcalar.reduce((t, p) => t + (p.tur === 'kart' ? 1 : p.kodlar ? p.kodlar.length : 0), 0);
@@ -122,8 +133,8 @@ function ekleSet(st, spec, rnd) {
     const [x, z] = kirp(p.x, p.z);
     const id = 'b' + st.seq++;
     if (p.tur === 'kart') st.items.push({ id, tur: 'kart', kod: p.kod, x, z, aci: p.aci || 0, acik: p.acik, sahip: null });
-    else if (p.tur === 'zar') st.items.push({ id, tur: 'zar', deger: Math.floor(rnd() * 6) + 1, atis: 0, x, z });
-    else if (p.tur === 'figur') st.items.push({ id, tur: 'figur', sekil: p.sekil, renk: p.renk, x, z, aci: p.aci || 0 });
+    else if (p.tur === 'zar') st.items.push({ id, tur: 'zar', deger: Math.floor(rnd() * 6) + 1, atis: 0, x, z, oyun: true });
+    else if (p.tur === 'figur') st.items.push({ id, tur: 'figur', sekil: p.sekil, renk: p.renk, x, z, aci: p.aci || 0, oyun: true });
     else st.items.push({ id, tur: 'deste', kartlar: p.acik ? p.kodlar : shuffle(p.kodlar, rnd), x, z, aci: 0, acik: p.acik });
     idler.push(id);
   }
@@ -148,7 +159,8 @@ function bilesenGorunum(b, ad) {
     if (b.karisma) g.karisma = b.karisma;
     return g;
   }
-  return { ...b };
+  const { oyun, ...g } = b; // `oyun` (setle geldi) yalnız sunucunun bilgisi
+  return g;
 }
 
 function view(st, ad) {
@@ -472,6 +484,7 @@ const kodGecerli = (k) => !!k && typeof k === 'object' && (
   (Number.isInteger(k.r) && k.r >= 2 && k.r <= 14 && SUITS.includes(k.s)) || (k.j === 1 || k.j === 2) || setKartiMi(k.k));
 const kodTemiz = (k) => (setKartiMi(k.k) ? { k: k.k } : k.j ? { j: k.j } : { r: k.r, s: k.s });
 const aciTemiz = (a) => (typeof a === 'number' && Number.isFinite(a) ? a : 0);
+const oyunu = (b) => (b.oyun === true ? { oyun: true } : {});
 
 // Tek bileşeni doğrular; bozuksa null.
 function bilesenTemiz(b) {
@@ -495,13 +508,13 @@ function bilesenTemiz(b) {
     }
     case 'zar':
       if (!Number.isInteger(b.deger) || b.deger < 1 || b.deger > 6) return null;
-      return { id: b.id, tur: 'zar', deger: b.deger, atis: Number.isInteger(b.atis) && b.atis > 0 ? b.atis : 0, x, z };
+      return { id: b.id, tur: 'zar', deger: b.deger, atis: Number.isInteger(b.atis) && b.atis > 0 ? b.atis : 0, x, z, ...oyunu(b) };
     case 'pul':
       if (!Number.isInteger(b.renk) || b.renk < 0 || b.renk > 7) return null;
       return { id: b.id, tur: 'pul', renk: b.renk, x, z };
     case 'figur':
       if (!FIGURLER.includes(b.sekil) || !Number.isInteger(b.renk) || b.renk < 0 || b.renk >= FIGUR_RENK) return null;
-      return { id: b.id, tur: 'figur', sekil: b.sekil, renk: b.renk, x, z, aci: aciTemiz(b.aci) };
+      return { id: b.id, tur: 'figur', sekil: b.sekil, renk: b.renk, x, z, aci: aciTemiz(b.aci), ...oyunu(b) };
     case 'tahta':
       if (typeof b.resim !== 'string' || !RESIM_RE.test(b.resim)) return null;
       return { id: b.id, tur: 'tahta', resim: b.resim, x, z, aci: aciTemiz(b.aci) };
