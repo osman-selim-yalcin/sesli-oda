@@ -440,7 +440,7 @@ test('serbest: I1 — kapalı kart/deste açık destenin üstüne bırakılınca
   const k = S.cek(st, 'Ali', kapali, { x: 30, z: 30 }).idler[0]; // kapalı kart
   assert.deepEqual(S.birak(st, 'Ali', k, 3, 0), {});
   assert.ok(ogeBul(st, k));
-  assert.deepEqual(S.birak(st, 'Ali', kapali, 2, 0), {});
+  assert.deepEqual(S.birak(st, 'Ali', kapali, -4, 0), {}); // açık desteye yakın, kapalı k'den uzak
   assert.ok(ogeBul(st, kapali));
   assert.equal(ogeBul(st, hedef).kartlar.length, 52);
   assert.equal(JSON.stringify(S.view(st, 'Veli').bilesenler.find((b) => b.id === hedef)), JSON.stringify(JSON.parse(once).bilesenler.find((b) => b.id === hedef)));
@@ -622,6 +622,7 @@ test('serbest: cek adet geçersizse reddedilir ve hiçbir şey değişmez; masay
   const once = JSON.stringify(st);
   for (const bozuk of [0, 11, -1, 2.5, '3', null, NaN]) assert.equal(S.cek(st, 'Ali', d, 'el', bozuk).error, 'Kart sayısı 1 ile 10 arasında olmalı.', String(bozuk));
   assert.equal(S.cek(st, 'Ali', d, { x: 1, z: 1 }, 2).error, 'Masaya tek kart çekilir.');
+  for (const bozuk of [0, 31, -31, NaN, Infinity, '9', null]) assert.equal(S.cek(st, 'Ali', d, { x: 1, z: 1, aralik: bozuk }, 2).error, 'Geçersiz aralık.', String(bozuk));
   assert.equal(JSON.stringify(st), once);
   assert.equal(S.cek(st, 'Ali', d, { x: 1, z: 1 }, 1).idler.length, 1);
   st.items.push({ id: 'b900', tur: 'deste', kartlar: [], x: 0, z: 0, aci: 0, acik: false });
@@ -858,6 +859,45 @@ test('setler: Yabancı yeni tur — önceki turun rol kartları ellerden, masada
   const desteler = st.items.filter((b) => b.tur === 'deste' && b.id !== isk);
   assert.equal(desteler.length, 1);
   assert.equal(desteler[0].kartlar.length, 4);
+});
+
+test('setler: yeni oyun eski oyunun parçalarını kaldırır; elle eklenenler kalır', () => {
+  const st = S.create();
+  S.ekle(st, 'Ali', { tur: 'set', set: 'magara', kisi: 2 }, seeded(2));
+  assert.ok(st.items.some((b) => b.tur === 'figur'));
+  // Eski oyundan bir kart elde, bir kart masada; bir rol kartı iskambil destesine karışmış.
+  const deste = st.items.find((b) => b.tur === 'deste');
+  S.cek(st, 'Ali', deste.id, 'el');
+  S.cek(st, 'Veli', deste.id, { x: 40, z: 40 });
+  const isk = S.ekle(st, 'Ali', { tur: 'deste', x: -60, z: 40 }, seeded(3)).id;
+  S.cek(st, 'Ali', isk, 'el');
+  st.items.find((b) => b.id === isk).kartlar.unshift({ k: deste.kartlar[0].k });
+  // Elle eklenenler: pul, zar, figür, iskambil kartı (elde).
+  const pul = S.ekle(st, 'Ali', { tur: 'pul', renk: 1 }).id;
+  const zar = S.ekle(st, 'Ali', { tur: 'zar' }, seeded(4)).id;
+  const figur = S.ekle(st, 'Ali', { tur: 'figur', sekil: 'piyon', renk: 3 }).id;
+  const elle = new Set([pul, zar, figur, isk]);
+  const iskEl = st.items.find((b) => b.tur === 'kart' && b.sahip === 'Ali' && !b.kod.k).id;
+  const r = S.ekle(st, 'Ali', { tur: 'set', set: 'meclis', kisi: 5 }, seeded(5));
+  assert.equal(r.error, undefined);
+  const yeni = new Set(r.idler);
+  const eski = st.items.filter((b) => !yeni.has(b.id) && !elle.has(b.id) && b.id !== iskEl);
+  assert.deepEqual(eski, []);
+  for (const id of elle) assert.ok(st.items.find((b) => b.id === id), id);
+  assert.equal(st.items.find((b) => b.id === isk).kartlar.length, 51); // karışan rol kartı düştü
+  assert.ok(st.items.find((b) => b.id === iskEl)); // eldeki iskambil kartı kalır
+  assert.ok(!st.items.some((b) => b.tur === 'kart' && b.kod.k && !b.kod.k.startsWith('mc-')));
+});
+
+test('setler: setle gelen figür işareti kayıttan döner, görünüme girmez', () => {
+  const st = S.create();
+  S.ekle(st, 'Ali', { tur: 'set', set: 'vampir', kisi: 8 });
+  const f = st.items.find((b) => b.tur === 'figur');
+  assert.equal(f.oyun, true);
+  assert.equal(S.decode(S.encode(st)).items.find((b) => b.id === f.id).oyun, true);
+  assert.equal('oyun' in S.view(st, 'Ali').bilesenler.find((b) => b.id === f.id), false);
+  const elle = S.ekle(st, 'Ali', { tur: 'figur', sekil: 'ev', renk: 2 }).id;
+  assert.equal('oyun' in S.decode(S.encode(st)).items.find((b) => b.id === elle), false);
 });
 
 test('setler: sınır aşılırsa set hiç eklenmez', () => {
@@ -1148,4 +1188,90 @@ test('setler: Batık Mağara, Yayla Köyü, Kervan Yolu kişi aralığında kuru
   assert.equal(SET.bicimOf({ k: 'yk-bal' }), 'yuvarlak');
   assert.equal(SET.bicimOf({ k: 'yk-k-han' }), 'kart');
   assert.equal(SET.bicimOf({ r: 3, s: 'S' }), 'kart');
+});
+
+test('serbest: masaya birden çok kart aralıkla yan yana açılır, üstten sırayla; kenarı aşan kırpılır', () => {
+  const st = S.create();
+  const d = yeniDeste(st);
+  const ustler = ogeBul(st, d).kartlar.slice(-4).reverse();
+  const r = S.cek(st, 'Ali', d, { x: 10, z: 5, acik: true, aralik: 9 }, 4);
+  assert.deepEqual(r.idler.map((id) => ogeBul(st, id).kod), ustler);
+  assert.deepEqual(r.idler.map((id) => [ogeBul(st, id).x, ogeBul(st, id).z]), [[10, 5], [19, 5], [28, 5], [37, 5]]);
+  for (const id of r.idler) { assert.equal(ogeBul(st, id).acik, true); assert.equal(ogeBul(st, id).sahip, null); }
+  assert.equal(ogeBul(st, d).kartlar.length, 48);
+  const sol = S.cek(st, 'Ali', d, { x: -90, z: 0, acik: true, aralik: -9 }, 3);
+  assert.deepEqual(sol.idler.map((id) => ogeBul(st, id).x), [-90, -99, -100]); // masanın kenarına kırpılır
+  ogeBul(st, d).kartlar.length = 2;
+  assert.equal(S.cek(st, 'Ali', d, { x: 0, z: 0, acik: true, aralik: 9 }, 10).idler.length, 2); // kalanların hepsi
+  assert.equal(ogeBul(st, d), undefined);
+});
+
+// ---------- Tek kartın üstüne bırakma ----------
+test('serbest: tek kartın üstüne bırakılan kart onunla deste olur; hedefin yerini, açısını, yüzünü ve sırasını alır', () => {
+  const st = S.create();
+  const d = yeniDeste(st, -60, 0);
+  const [alt, ust] = S.cek(st, 'Ali', d, { x: 20, z: 10, acik: true, aralik: 25 }, 2).idler; // alt (20,10), ust (45,10)
+  const altKod = ogeBul(st, alt).kod, ustKod = ogeBul(st, ust).kod;
+  S.dondur(st, 'Ali', alt, 1);
+  const sira = st.items.findIndex((b) => b.id === alt);
+  const r = S.birak(st, 'Ali', ust, 24, 13);
+  assert.ok(r.birlesti && r.birlesti !== alt && r.birlesti !== ust);
+  const yeni = ogeBul(st, r.birlesti);
+  assert.deepEqual(yeni, { id: r.birlesti, tur: 'deste', kartlar: [altKod, ustKod], x: 20, z: 10, aci: 90, acik: true });
+  assert.equal(st.items.indexOf(yeni), sira);
+  assert.equal(ogeBul(st, alt), undefined);
+  assert.equal(ogeBul(st, ust), undefined);
+  // Herkes açık destenin üstünde bırakılan kartı görür.
+  assert.deepEqual(S.view(st, 'Veli').bilesenler.find((b) => b.id === r.birlesti).ust, ustKod);
+  // Yeni desteye üçüncü kart da girer; deste tek kartın üstüne bırakılınca kart altta kalır.
+  const uc = S.cek(st, 'Ali', d, { x: 50, z: -30, acik: true }).idler[0];
+  assert.deepEqual(S.birak(st, 'Ali', uc, 21, 10), { birlesti: r.birlesti });
+  assert.equal(yeni.kartlar.length, 3);
+  const tek = S.cek(st, 'Ali', d, { x: -20, z: -30 }).idler[0]; // kapalı
+  const tekKod = ogeBul(st, tek).kod;
+  const r2 = S.birak(st, 'Ali', d, -18, -30);
+  assert.equal(ogeBul(st, r2.birlesti).kartlar[0], tekKod);
+  assert.equal(ogeBul(st, r2.birlesti).kartlar.length, 49);
+});
+test('serbest: tek kartla birleşme — uzak, yüzü farklı, biçimi farklı ya da başkasının tuttuğu kartla olmaz', () => {
+  const st = S.create();
+  const d = yeniDeste(st, -60, 0);
+  const [a, b, c] = S.cek(st, 'Ali', d, { x: 0, z: 0, acik: true, aralik: 20 }, 3).idler; // a (0,0), b (20,0), c (40,0)
+  assert.deepEqual(S.birak(st, 'Ali', b, 7, 0), {}); // YAPISMA'dan uzak
+  S.cevir(st, 'Ali', b);
+  assert.deepEqual(S.birak(st, 'Ali', b, 1, 0), {}); // kapalı kart açık kartın üstünde birleşmez
+  S.cevir(st, 'Ali', b);
+  S.tasi(st, 'Ali', b, 20, 0);
+  assert.deepEqual(S.birak(st, 'Ali', b, 41, 0, new Set([c])), {}); // c başkasının elinde (havada)
+  assert.ok(ogeBul(st, b) && ogeBul(st, c));
+  // Jeton iskambil kartının, karo jetonun üstünde birleşmez; jeton yalnız üst üste gelince yığılır.
+  const karoKoy = (k, x, z) => { const id = 'b' + st.seq++; st.items.push({ id, tur: 'kart', kod: { k }, x, z, aci: 0, acik: true, sahip: null }); return id; };
+  const j1 = karoKoy('kr-tuz', 0, 40), j2 = karoKoy('kr-tuz', 30, 40), t = karoKoy('kr-orman', 60, 40);
+  assert.deepEqual(S.birak(st, 'Ali', j2, 1, 1), {}); // iskambil kartı a (0,0) uzak; j1 (0,40) çok uzak
+  assert.deepEqual(S.birak(st, 'Ali', j2, 4, 40), {}); // jetonun boyundan (4) yarısından uzak: yan yana kalır
+  assert.ok(S.birak(st, 'Ali', j2, 1, 40).birlesti); // üstüne gelince yığılır
+  assert.equal(ogeBul(st, j1), undefined);
+  assert.deepEqual(S.birak(st, 'Ali', t, 2, 0), {}); // karo iskambil kartının üstünde birleşmez
+  // Yan yana dizilen karolar (kare: kenar = boy) yığılmaz.
+  const k1 = karoKoy('bm-tunel', -40, -40), k2 = karoKoy('bm-tunel', 0, -40);
+  S.birak(st, 'Ali', k2, -40 + 12, -40);
+  assert.ok(ogeBul(st, k1) && ogeBul(st, k2));
+});
+test('serbest: elden tek kartın üstüne konan kart onunla deste olur', () => {
+  const st = S.create();
+  const d = yeniDeste(st, -60, 0);
+  const masadaki = S.cek(st, 'Ali', d, { x: 10, z: 10, acik: true }).idler[0];
+  const elde = S.cek(st, 'Ali', d, 'el').idler[0];
+  const kod = ogeBul(st, elde).kod;
+  const r = S.masayaKoy(st, 'Ali', elde, 12, 11, true);
+  assert.ok(r.birlesti);
+  assert.deepEqual(ogeBul(st, r.birlesti).kartlar.at(-1), kod);
+  assert.equal(ogeBul(st, masadaki), undefined);
+  assert.equal(ogeBul(st, elde), undefined);
+  // Başkasının tuttuğu kartın üstüne konmaz; kapalı konan açık kartla birleşmez.
+  const k2 = S.cek(st, 'Ali', d, { x: 40, z: 10, acik: true }).idler[0];
+  const e2 = S.cek(st, 'Ali', d, 'el').idler[0];
+  assert.ok(S.masayaKoy(st, 'Ali', e2, 40, 10, true, new Set([k2])).id);
+  const e3 = S.cek(st, 'Ali', d, 'el').idler[0];
+  assert.ok(S.masayaKoy(st, 'Ali', e3, 40, 10, false).id);
 });

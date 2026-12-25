@@ -56,6 +56,18 @@ export function baglan(socket, { durum, tutuldu, tasindi, dokundu, isaret, tutul
     socket.emit('masa:tasi', m);
   }
 
+  // Taşıma 50 ms'de bir gider; aralık içinde gelen son konum bekletilip aralık dolunca yollanır.
+  function tasiYolla(m) {
+    const simdi = Date.now();
+    if (!zamanlayici && simdi - son >= TASI_ARALIK) {
+      son = simdi;
+      socket.emit('masa:tasi', m);
+      return;
+    }
+    bekleyen = m;
+    if (!zamanlayici) zamanlayici = setTimeout(bekleyeniYolla, Math.max(0, TASI_ARALIK - (simdi - son)));
+  }
+
   return {
     // Dinleyiciler burada kurulur; yeniden bağlanınca da (yeniden girişte) çağrılabilir.
     ac() {
@@ -71,17 +83,11 @@ export function baglan(socket, { durum, tutuldu, tasindi, dokundu, isaret, tutul
       socket.emit('masa:kapat');
     },
     tut: (id) => ackli('masa:tut', { id }),
-    tasi(id, x, z) {
-      const simdi = Date.now();
-      const m = { id, x, z };
-      if (!zamanlayici && simdi - son >= TASI_ARALIK) {
-        son = simdi;
-        socket.emit('masa:tasi', m);
-        return;
-      }
-      bekleyen = m;
-      if (!zamanlayici) zamanlayici = setTimeout(bekleyeniYolla, Math.max(0, TASI_ARALIK - (simdi - son)));
-    },
+    // Çoklu seçim: parçaları birlikte tutar (hep birden ya da hiç).
+    tutGrup: (idler) => ackli('masa:tut', { idler }),
+    tasi: (id, x, z) => tasiYolla({ id, x, z }),
+    // Birlikte taşınan grup: liste [{ id, x, z }]; tek parçayla aynı 50 ms aralığına uyar.
+    tasiGrup: (liste) => tasiYolla({ idler: liste }),
     birak(id, x, z) {
       bekleyeniTemizle();
       return ackli('masa:birak', { id, x, z });
@@ -90,6 +96,15 @@ export function baglan(socket, { durum, tutuldu, tasindi, dokundu, isaret, tutul
     geriAl(id) {
       bekleyeniTemizle();
       return ackli('masa:birak', { id, iptal: true });
+    },
+    // Grup bırakma: liste [{ id, x, z }]; grup olduğu gibi yer değiştirir (birleşmez, yapışmaz).
+    birakGrup(liste) {
+      bekleyeniTemizle();
+      return ackli('masa:birak', { idler: liste });
+    },
+    geriAlGrup(idler) {
+      bekleyeniTemizle();
+      return ackli('masa:birak', { idler, iptal: true });
     },
     islem: (o) => ackli('masa:islem', o),
     ekle: (o) => ackli('masa:ekle', o),

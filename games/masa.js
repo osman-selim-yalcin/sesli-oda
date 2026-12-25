@@ -26,6 +26,7 @@ const PERDE_MESAJ_MAX = 60;
 // Perdeyi açık tutan kimse masada kalmazsa perde bu süre sonra kendiliğinden kalkar (yenileme payı).
 const PERDE_BEKLE = Number(process.env.MASA_PERDE_BEKLE_MS) || 10000;
 const ISARET_GAP = 400; // ms; soket başına en sık işaret aralığı
+const GRUP_MAX = 100; // birlikte tutulup taşınabilecek en çok parça
 // Tahta resmi yükleme aralığı (soket başına); testler MASA_UPLOAD_COOLDOWN_MS ile değiştirir.
 const UPLOAD_COOLDOWN = process.env.MASA_UPLOAD_COOLDOWN_MS != null ? Number(process.env.MASA_UPLOAD_COOLDOWN_MS) : 2000;
 
@@ -247,6 +248,8 @@ function create({ io, getRoom, store, keepImage, forgetImage, canManage }) {
       const h = typeof id === 'string' ? heldOf(code).get(id) : null;
       return !!h && h.sid !== socket.id;
     };
+    // Başkalarının tuttuğu parçaların kimlikleri (bırakılan parça havadakiyle birleşmez).
+    const baskalarinin = (code) => new Set([...heldOf(code)].filter(([, h]) => h.sid !== socket.id).map(([k]) => k));
     const kilitli = (code) => tableOf(code).kilit && !canManage(code, socket);
     const uyku = (c) => uyuyor(c.code, c.ad);
     const obj = (m) => !!m && typeof m === 'object' && !Array.isArray(m);
@@ -269,12 +272,37 @@ function create({ io, getRoom, store, keepImage, forgetImage, canManage }) {
     // Eski soketin yerine yenisi girerken leaveRoom çalışmaz; temizlik ona bağlı olmasın.
     socket.on('disconnect', () => close(socket));
 
+    // Çoklu seçimle birlikte taşınacak parça kimlikleri (2..GRUP_MAX, tekrarsız); geçersizse null.
+    const grupIdleri = (liste) => {
+      if (!Array.isArray(liste) || liste.length < 2 || liste.length > GRUP_MAX) return null;
+      const idler = liste.map((o) => (obj(o) ? o.id : o));
+      if (idler.some((id) => typeof id !== 'string') || new Set(idler).size !== idler.length) return null;
+      return idler;
+    };
+
+    // { id } bir parçayı, { idler: [id...] } çoklu seçimi birlikte tutar. Grup ya hep birden tutulur ya hiç: biri
+    // masada yoksa ya da başkasının elindeyse hiçbiri tutulmaz. Tutanın öteki tutuşları düşer.
     socket.on('masa:tut', (msg, ack) => {
       const c = openCtx();
       if (!c) return fail(ack, 'Masa açık değil.');
       if (uyku(c)) return fail(ack, UYKU);
       if (kilitli(c.code)) return fail(ack, KILITLI);
       if (hizli()) return fail(ack, HIZLI);
+      if (obj(msg) && msg.idler !== undefined) {
+        const idler = grupIdleri(msg.idler);
+        if (!idler) return fail(ack, 'Geçersiz seçim.');
+        if (idler.some((id) => !masadaBul(c.code, id))) return fail(ack, YOK);
+        if (idler.some((id) => baskasi(c.code, id))) return fail(ack, TUTULU);
+        const set = new Set(idler);
+        for (const [oid, h] of [...heldOf(c.code)]) if (h.sid === socket.id && !set.has(oid)) release(c.code, oid);
+        for (const id of idler) {
+          const b = masadaBul(c.code, id);
+          const onceki = heldOf(c.code).get(id);
+          heldOf(c.code).set(id, { sid: socket.id, ad: c.ad, at: Date.now(), yer: onceki ? onceki.yer : [b.x, b.z] });
+          yay(c.code, 'masa:tutuldu', { id, by: c.ad }, { haric: socket.id });
+        }
+        return reply(ack, {});
+      }
       const id = obj(msg) ? msg.id : null;
       if (!masadaBul(c.code, id)) return fail(ack, YOK);
       if (baskasi(c.code, id)) return fail(ack, TUTULU);
@@ -286,9 +314,31 @@ function create({ io, getRoom, store, keepImage, forgetImage, canManage }) {
       reply(ack, {});
     });
 
+    // { id, x, z } ya da birlikte taşınan grup için { idler: [{ id, x, z }...] }: yalnız tuttuklarım taşınır.
     socket.on('masa:tasi', (msg) => {
       const c = openCtx();
       if (!c || !obj(msg)) return;
+      if (msg.idler !== undefined) {
+        if (!grupIdleri(msg.idler) || msg.idler.some((o) => !obj(o))) return;
+        if (uyku(c) || kilitli(c.code)) return;
+        if (Date.now() - lastMove < MOVE_GAP) return;
+        const st = tableOf(c.code);
+        const simdi = Date.now();
+        const tasinan = [];
+        for (const o of msg.idler) {
+          const h = heldOf(c.code).get(o.id);
+          if (!h || h.sid !== socket.id) continue;
+          if (S.tasi(st, c.ad, o.id, o.x, o.z).error) continue;
+          h.at = simdi;
+          const b = st.items.find((x) => x.id === o.id);
+          tasinan.push({ id: o.id, x: b.x, z: b.z });
+        }
+        if (!tasinan.length) return;
+        lastMove = simdi;
+        // Tek olay: art arda uçucu yayınlarda sonrakiler düşebilir.
+        yay(c.code, 'masa:tasindi', { idler: tasinan, by: c.ad }, { haric: socket.id, ucucu: true });
+        return;
+      }
       const h = typeof msg.id === 'string' ? heldOf(c.code).get(msg.id) : null;
       if (!h || h.sid !== socket.id) return;
       if (uyku(c) || kilitli(c.code)) return;
@@ -306,6 +356,7 @@ function create({ io, getRoom, store, keepImage, forgetImage, canManage }) {
       const c = openCtx();
       if (!c) return fail(ack, 'Masa açık değil.');
       if (uyku(c)) return fail(ack, UYKU);
+      if (obj(msg) && msg.idler !== undefined) return grupBirak(c, msg, ack);
       const id = obj(msg) ? msg.id : null;
       if (kilitli(c.code)) {
         // Masa kilitlendi: tutuş düşer, parça sunucudaki yerinde kalır; tutan kendi görünümüyle düzelir.
@@ -320,13 +371,44 @@ function create({ io, getRoom, store, keepImage, forgetImage, canManage }) {
       if (h.sid !== socket.id) return fail(ack, TUTULU);
       const r = msg.iptal === true
         ? S.tasi(tableOf(c.code), c.ad, id, ...h.yer)
-        : S.birak(tableOf(c.code), c.ad, id, msg.x, msg.z);
+        : S.birak(tableOf(c.code), c.ad, id, msg.x, msg.z, baskalarinin(c.code));
       if (r.error) return reply(ack, r);
       release(c.code, id);
       changed(c.code);
       if (msg.iptal !== true) dokundu(c.code, c.ad, [r.birlesti || id]);
       reply(ack, r);
     });
+
+    // Birlikte taşınan grubu bırakır: { idler: [{ id, x, z }...] } ya da { idler: [id...], iptal: true } (tutulduğu
+    // yerlere). Grup olduğu gibi yer değiştirir: desteye girmez, birbirine ya da komşu karoya yapışmaz. Yalnız benim
+    // tuttuklarım bırakılır (arada kilidi düşen atlanır).
+    function grupBirak(c, msg, ack) {
+      const idler = grupIdleri(msg.idler);
+      if (!idler) return fail(ack, 'Geçersiz seçim.');
+      const benim = (id) => heldOf(c.code).get(id)?.sid === socket.id;
+      if (kilitli(c.code)) {
+        const vardi = idler.filter(benim);
+        for (const id of vardi) release(c.code, id);
+        if (vardi.length) socket.emit('masa:durum', viewFor(c.code, socket.id));
+        return fail(ack, KILITLI);
+      }
+      const st = tableOf(c.code);
+      const iptal = msg.iptal === true;
+      const yerler = new Map(msg.idler.map((o) => [obj(o) ? o.id : o, o]));
+      const birakilan = [];
+      for (const id of idler) {
+        if (!benim(id)) continue;
+        const o = yerler.get(id);
+        const r = iptal ? S.tasi(st, c.ad, id, ...heldOf(c.code).get(id).yer) : S.tasi(st, c.ad, id, o && o.x, o && o.z);
+        if (r.error && !iptal) S.tasi(st, c.ad, id, ...heldOf(c.code).get(id).yer); // bozuk konum: yerine döner
+        release(c.code, id);
+        birakilan.push(id);
+      }
+      if (!birakilan.length) return fail(ack, 'Bu parçaları tutmuyorsun.');
+      changed(c.code);
+      if (!iptal) dokundu(c.code, c.ad, birakilan);
+      reply(ack, {});
+    }
 
     socket.on('masa:islem', (msg, ack) => {
       const c = openCtx();
@@ -351,7 +433,7 @@ function create({ io, getRoom, store, keepImage, forgetImage, canManage }) {
           break;
         }
         case 'elineAl': r = S.elineAl(st, c.ad, id); break;
-        case 'masayaKoy': r = S.masayaKoy(st, c.ad, id, msg.x, msg.z, msg.acik); break;
+        case 'masayaKoy': r = S.masayaKoy(st, c.ad, id, msg.x, msg.z, msg.acik, baskalarinin(c.code)); break;
         case 'desteyeEkle': r = S.desteyeEkle(st, c.ad, id, msg.desteId); break;
         case 'zar':
           if (Date.now() - lastZar < ZAR_GAP) return fail(ack, HIZLI);
@@ -361,8 +443,7 @@ function create({ io, getRoom, store, keepImage, forgetImage, canManage }) {
         case 'zarlar': {
           // Toplu atış tek atış sayılır; başkasının tuttuğu zarlar atılmaz.
           if (Date.now() - lastZar < ZAR_GAP) return fail(ack, HIZLI);
-          const baskalari = new Set([...heldOf(c.code)].filter(([, h]) => h.sid !== socket.id).map(([k]) => k));
-          r = S.zarlarAt(st, c.ad, Math.random, baskalari);
+          r = S.zarlarAt(st, c.ad, Math.random, baskalarinin(c.code));
           if (!r.error) lastZar = Date.now();
           break;
         }

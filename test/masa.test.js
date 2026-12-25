@@ -459,6 +459,7 @@ test('çoklu çek: adet kadar kart ele gelir, başkası yalnız adedi görür; g
   assert.ok(!JSON.stringify(v).includes('"kod":{'), 'başkasının kartı sızdı');
   for (const adet of [0, 11, 'x']) assert.equal((await ack(ali, 'masa:islem', { tur: 'cek', id, hedef: 'el', adet })).error, 'Kart sayısı 1 ile 10 arasında olmalı.');
   assert.equal((await ack(ali, 'masa:islem', { tur: 'cek', id, hedef: { x: 1, z: 1 }, adet: 2 })).error, 'Masaya tek kart çekilir.');
+  assert.equal((await ack(ali, 'masa:islem', { tur: 'cek', id, hedef: { x: 1, z: 1, acik: true, aralik: 9 }, adet: 3 })).idler.length, 3);
 });
 
 test('desteyeEkle: tutulan kart desteye girer ve kilidi düşer; başkasının tuttuğu kart ya da deste reddedilir', async () => {
@@ -596,4 +597,51 @@ test('dokunulan (birim): işleme göre çerçevelenecek parçalar', () => {
   assert.deepEqual(dokunulan({ tur: 'zarlar' }, { degerler: [{ id: 'z1', deger: 3 }, { id: 'z2', deger: 5 }] }), ['z1', 'z2']);
   assert.deepEqual(dokunulan({ tur: 'elineAl', id: 'k' }, {}), []);
   assert.deepEqual(dokunulan({ tur: 'sil', id: 'k' }, {}), []);
+});
+
+// ---------- Çoklu seçim: birlikte tutma, taşıma, bırakma ----------
+test('grup: birlikte tutulur, taşınır ve olduğu gibi bırakılır (desteye girmez); başkası tutamaz', async () => {
+  const { ali, veli } = await ikili();
+  const { id: deste } = await ack(ali, 'masa:ekle', { tur: 'deste', x: 0, z: 0 });
+  const { id: p1 } = await ack(ali, 'masa:ekle', { tur: 'pul', renk: 1, x: 20, z: 0 });
+  const { idler: [k] } = await ack(ali, 'masa:islem', { tur: 'cek', id: deste, hedef: { x: 30, z: 0 } });
+  const tutuldu = until(veli, 'masa:tutuldu', (m) => m.id === k && m.by === 'Ali');
+  assert.deepEqual(await ack(ali, 'masa:tut', { idler: [p1, k] }), {});
+  await tutuldu;
+  assert.equal((await ack(veli, 'masa:tut', { id: k })).error, TUTULU);
+  assert.equal((await ack(veli, 'masa:tut', { idler: [deste, p1] })).error, TUTULU); // hep birden ya da hiç
+  assert.deepEqual(await ack(veli, 'masa:tut', { id: deste }), {}); // deste tutulmadı kaldı
+  const tasindi = until(veli, 'masa:tasindi', (m) => Array.isArray(m.idler));
+  ali.emit('masa:tasi', { idler: [{ id: p1, x: 3, z: 5 }, { id: k, x: 13, z: 5 }] });
+  assert.deepEqual(await tasindi, { idler: [{ id: p1, x: 3, z: 5 }, { id: k, x: 13, z: 5 }], by: 'Ali' });
+  // Kart desteye 1 birim uzaklıkta bırakılsa da desteye girmez: grup olduğu gibi yer değiştirir.
+  const d = until(veli, 'masa:durum', (v) => bul(v, k)?.x === 1);
+  assert.deepEqual(await ack(veli, 'masa:birak', { id: deste, x: 50, z: 50 }), {});
+  assert.deepEqual(await ack(ali, 'masa:birak', { idler: [{ id: p1, x: -9, z: 1 }, { id: k, x: 1, z: 1 }] }), {});
+  const v = await d;
+  assert.deepEqual([bul(v, p1).x, bul(v, p1).z], [-9, 1]);
+  assert.equal(bul(v, deste).adet, 51);
+  // Kilitler düştü: başkası tutabilir.
+  assert.deepEqual(await ack(veli, 'masa:tut', { id: k }), {});
+});
+
+test('grup: vazgeçince hepsi tutulduğu yere döner; geçersiz seçim reddedilir; tutulmayan bırakılamaz', async () => {
+  const { ali, veli } = await ikili();
+  const { id: a } = await ack(ali, 'masa:ekle', { tur: 'pul', renk: 1, x: 10, z: 0 });
+  const { id: b } = await ack(ali, 'masa:ekle', { tur: 'pul', renk: 2, x: 20, z: 0 });
+  for (const idler of [[a], [a, a], 'x', [a, 5], []]) assert.equal((await ack(ali, 'masa:tut', { idler })).error, 'Geçersiz seçim.', JSON.stringify(idler));
+  assert.equal((await ack(ali, 'masa:tut', { idler: [a, 'yok'] })).error, 'Bu parça bulunamadı.');
+  assert.equal((await ack(ali, 'masa:birak', { idler: [{ id: a, x: 0, z: 0 }, { id: b, x: 0, z: 0 }] })).error, 'Bu parçaları tutmuyorsun.');
+  await new Promise((r) => setTimeout(r, 1100)); // hız sınırı (saniyede 10 işlem) dolmasın
+  assert.deepEqual(await ack(ali, 'masa:tut', { idler: [a, b] }), {});
+  const tasindi = until(veli, 'masa:tasindi', (m) => Array.isArray(m.idler) && m.idler.length === 2);
+  ali.emit('masa:tasi', { idler: [{ id: a, x: 50, z: 30 }, { id: b, x: 60, z: 30 }] });
+  await tasindi;
+  const d = until(veli, 'masa:durum', (v) => bul(v, a)?.x === 10 && bul(v, b)?.x === 20);
+  assert.deepEqual(await ack(ali, 'masa:birak', { idler: [a, b], iptal: true }), {});
+  assert.equal(bul(await d, b).z, 0);
+  // Tek parça tutmak eski grup tutuşunu düşürür.
+  assert.deepEqual(await ack(ali, 'masa:tut', { idler: [a, b] }), {});
+  assert.deepEqual(await ack(ali, 'masa:tut', { id: a }), {});
+  assert.deepEqual(await ack(veli, 'masa:tut', { id: b }), {});
 });

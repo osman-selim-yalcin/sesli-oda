@@ -29,7 +29,7 @@ Masa kurallı oyunlara (Pişti/Batak vb.) dayanmayacak; bunlar sitede zaten ayr�
   - Menüde "Masaya aç" kartı gerçekten açık koyar (`cek` hedefinde `acik:true`).
   - Set oyuncu figürleri masayı açanların renginde (`spec.renkler` → `setParcalari({ renkler })`); masadakiler listesi ve koltuklar odaya giren/çıkanla yenilenir (`oturanlarDegisti`).
   - Batık Mağara'da `bm-kalinti` hem karo hem jeton olarak tanımlıydı: karo destesinde 4 jeton vardı. Karo `bm-kalintioda` oldu; üreteç aynı kodun iki kez tanımlanmasını durdurur; test: her destede tek biçim/boy.
-  - Dolu masaya set kurmak iki adımlı ("Masa dolu — üstüne kur"); dar/kısa ekranda karo ve jetonlar da istakada küçülür.
+  - Dolu masaya set kurmak iki adımlı ("Eski oyunu kaldır ve kur"): yeni oyun eski oyunun set kartlarını (ellerdekiler dahil) ve setle gelen zar/figürleri kaldırır, elle eklenenler kalır; dar/kısa ekranda karo ve jetonlar da istakada küçülür.
   - Önbellek sürümü masa15. Tarayıcı testleri için `ekranda(x,z,y)` ve `sunucuDurumu()` dışa açık (geliştirici yardımcıları).
 - Takılma durumları ve karşılıkları: tutan kopunca parça hemen serbest, boşta kilit `LOCK_MS` (30 sn) sonra düşer, eski sahibin geç bırakması reddedilir; aynı parçayı iki kişi alamaz; tutulan desteden çekilemez/karıştırılamaz; ayrılanın eli masaya döner (5 sn yeniden giriş payı); 300 parça ve 10 işlem/sn sınırları uyarıyla reddeder; bozuk girdiler sunucuyu düşürmez; sürüklerken Esc parçayı geri koyar; masa dışına bırakılan parça kenara kırpılır; sunucu yeniden başlarsa istemci kendiliğinden bağlanır; elde bayat kalan kart "Bu parça bulunamadı" der ve istaka yenilenir.
 

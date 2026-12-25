@@ -1,7 +1,7 @@
 // Masa HTML üst katmanı: araç çubuğu, bileşen menüsü, dağıt penceresi, el istakası.
 // Kullanıcıdan gelen hiçbir metin innerHTML'e girmez; hepsi textContent ile yazılır.
 import { h, dugme, ikonDugme, kapak, oyunKarti } from './arayuz.mjs';
-import { HAZIR, yaklas } from './kamera.mjs';
+import { HAZIR, MASA, yaklas } from './kamera.mjs';
 import { atlas, setAtlas, yuzResmi, yuzUv } from './bilesen/yuzler.mjs';
 import { masadakiSet, setArkasi, setBicim, setKarti, setListesi, setSurum } from './bilesen/setler.mjs';
 import { OYUNCU_RENKLERI } from './oyuncu.mjs';
@@ -281,11 +281,12 @@ export function kur(kap, { ag, cizim, kamera, ben: benAl, toast = () => {}, otur
       if (sonuc(r) && detay === perde) setKapat(true);
     };
     if (st.yeniTur && masaSeti?.id === st.id) alt.append(dugme('Yeni tur', () => kur(true), 'sm', { title: 'Önceki turun rol kartlarını toplar, yeni gizli yerle rol destesini koyar' }));
-    // Dolu masanın üstüne set eklemeyi ikinci bir tıkla doğrula.
+    // Yeni oyun eski oyunun parçalarını (set kartları, ellerdekiler dahil; setle gelen zar ve figürler) kaldırır:
+    // masada parça varsa ikinci bir tıkla doğrula. Elle eklenen parçalar ve resimler kalır.
     let kurOnay = 0;
     const kurDugme = dugme('Oyunu kur', () => {
-      if (durumSon.bilesenler.some((b) => b.tur !== 'el' && !b.sahip) && !kurOnay) {
-        kurDugme.textContent = 'Masa dolu — üstüne kur';
+      if (durumSon.bilesenler.length && !kurOnay) {
+        kurDugme.textContent = 'Eski oyunu kaldır ve kur';
         kurDugme.classList.add('tehlike');
         kurOnay = setTimeout(() => { kurOnay = 0; kurDugme.textContent = 'Oyunu kur'; kurDugme.classList.remove('tehlike'); }, ONAY_MS);
         return;
@@ -418,9 +419,7 @@ export function kur(kap, { ag, cizim, kamera, ben: benAl, toast = () => {}, otur
     if (!b) return [];
     const sil = ['Sil', () => islem({ tur: 'sil', id })];
     const yuz = b.tur === 'deste' ? (b.acik ? b.ust : null) : (b.acik ? b.kod : null);
-    const { bicim, boy } = setBicim(yuz || null, yuz ? undefined : b.arka);
-    // Biçimli parçanın yanına açılan kart: masada üst üste binmesin diye boyuna göre uzaklık.
-    const yan = bicim === 'kart' ? 9 : boy + 2;
+    const { bicim } = setBicim(yuz || null, yuz ? undefined : b.arka);
     const dondur = bicim === 'yuvarlak' ? [] : [['Döndür', () => islem({ tur: 'dondur', id, yon: 1 })]];
     const bak = ['Yakından bak', () => yakin(id)];
     switch (b.tur) {
@@ -429,7 +428,7 @@ export function kur(kap, { ag, cizim, kamera, ben: benAl, toast = () => {}, otur
         ['Çevir', () => islem({ tur: 'cevir', id })],
         ['Karıştır', () => islem({ tur: 'karistir', id })],
         ['Bir kart çek (ele)', () => islem({ tur: 'cek', id, hedef: 'el' })],
-        ['Masaya aç', () => islem({ tur: 'cek', id, hedef: { x: (b.x || 0) + yan, z: b.z || 0, acik: true } })],
+        ['Masaya aç', () => masayaAc(id)],
         ['Dağıt…', () => dagitAc(id)],
         ...dondur,
         ...(b.acik ? [bak] : []),
@@ -441,6 +440,24 @@ export function kur(kap, { ag, cizim, kamera, ben: benAl, toast = () => {}, otur
       case 'pul': return [sil];
       default: return [];
     }
+  }
+
+  // Destenin üstten `adet` kartını destenin yanına yan yana açık koyar. Sıra masanın sağ kenarını aşacaksa sola açılır;
+  // iki yana da sığmıyorsa yeri geniş olan yana (taşan kartlar sunucuda kenara kırpılır).
+  function masayaAc(id, adet = 1) {
+    const b = durumSon.bilesenler.find((x) => x.id === id) || bul(id);
+    if (!b || b.tur !== 'deste') return Promise.resolve(null);
+    const yuz = b.acik ? b.ust : null;
+    const { bicim, boy } = setBicim(yuz || null, yuz ? undefined : b.arka);
+    // Biçimli parçanın yanına açılan kart: masada üst üste binmesin diye boyuna göre uzaklık.
+    const yan = bicim === 'kart' ? 9 : boy + 2;
+    const n = Math.max(1, Math.min(adet, Number.isInteger(b.adet) ? b.adet : adet));
+    const x = b.x || 0;
+    const sagaSigar = x + yan * n <= MASA.x, solaSigar = x - yan * n >= -MASA.x;
+    const yon = sagaSigar || (!solaSigar && MASA.x - x >= x + MASA.x) ? 1 : -1;
+    const hedef = { x: x + yon * yan, z: b.z || 0, acik: true };
+    if (adet > 1) hedef.aralik = yon * yan;
+    return islem({ tur: 'cek', id, hedef, adet });
   }
 
   function menu(id, x, y) {
@@ -752,6 +769,10 @@ export function kur(kap, { ag, cizim, kamera, ben: benAl, toast = () => {}, otur
   elNot.hidden = true;
   const ipucuEt = h('div', 'masa-ipucu', undefined, { 'aria-hidden': 'true' });
   ipucuEt.hidden = true;
+  // Kart sayısı göstergesi: imleç masadaki bir kartın ya da destenin üstündeyken yanında kaç kart olduğunu söyler.
+  const sayacEt = h('div', 'masa-sayac', undefined, { 'aria-hidden': 'true' });
+  sayacEt.hidden = true;
+  let sonSayac = null; // { id, x, y }
   let sonIpucu = null; // { x, y, hedef: 'masa' | 'deste' | null, alt }
   let hayalet = null;
   let yenile = false; // sürükleme sırasında gelen güncelleme sürükleme bitince çizilir
@@ -805,6 +826,23 @@ export function kur(kap, { ag, cizim, kamera, ben: benAl, toast = () => {}, otur
     const r = kap.getBoundingClientRect();
     ipucuEt.style.left = Math.min(o.x - r.left, r.width - ipucuEt.offsetWidth - 20) + 'px';
     ipucuEt.style.top = Math.min(o.y - r.top, r.height - ipucuEt.offsetHeight - 20) + 'px';
+  }
+  // Sayı durumdan okunur: imleç dururken biri kart çekerse ya da deste biterse gösterge de güncellenir.
+  const SAYAC_AD = { kart: 'kart', kare: 'karo', altigen: 'karo', yuvarlak: 'jeton' };
+  function sayacCiz() {
+    const o = sonSayac;
+    const b = o ? (durumSon.bilesenler || []).find((x) => x.id === o.id) : null;
+    const n = !b ? 0 : b.tur === 'deste' ? b.adet : b.tur === 'kart' && !b.sahip ? 1 : 0;
+    if (!Number.isInteger(n) || n < 1) { sayacEt.hidden = true; return; }
+    const yuz = b.tur === 'deste' ? (b.acik ? b.ust : null) : (b.acik ? b.kod : null);
+    const ad = SAYAC_AD[setBicim(yuz || null, yuz ? undefined : b.arka).bicim] || 'kart';
+    sayacEt.textContent = `${n} ${ad}`;
+    const r = kap.getBoundingClientRect();
+    sayacEt.style.left = (o.x - r.left) + 'px';
+    sayacEt.style.top = (o.y - r.top) + 'px';
+    // Elde seçili kartın ipucu imlecin altında; gösterge o zaman üstte durur.
+    sayacEt.classList.toggle('ustte', !ipucuEt.hidden);
+    sayacEt.hidden = false;
   }
   const altDegisti = (e) => {
     if (e.key !== 'Alt' || !sonIpucu) return;
@@ -929,6 +967,8 @@ export function kur(kap, { ag, cizim, kamera, ben: benAl, toast = () => {}, otur
     basili = 0;
     sonIpucu = null;
     ipucuEt.hidden = true;
+    sonSayac = null;
+    sayacEt.hidden = true;
     if (yenile) { yenile = false; elCiz(); }
   }
   function sifirla() {
@@ -976,11 +1016,12 @@ export function kur(kap, { ag, cizim, kamera, ben: benAl, toast = () => {}, otur
   }
 
   let oyuncuAnahtar = '';
-  kap.append(ust, arac, oyuncuKutu, olcek, yardim, istaka, ipucuEt, setSecici, ortu);
+  kap.append(ust, arac, oyuncuKutu, olcek, yardim, istaka, ipucuEt, sayacEt, setSecici, ortu);
 
   const hud = {
     toast,
     menu,
+    masayaAc,
     kisayollar,
     kisayollarKapat: () => { kisayollarKapat(true); kurallarKapat(true); },
     yakin,
@@ -993,6 +1034,11 @@ export function kur(kap, { ag, cizim, kamera, ben: benAl, toast = () => {}, otur
     ipucu(o) {
       sonIpucu = o && typeof o === 'object' ? o : null;
       ipucuCiz();
+      if (sonSayac) sayacCiz();
+    },
+    sayac(o) {
+      sonSayac = o && typeof o === 'object' && typeof o.id === 'string' ? o : null;
+      sayacCiz();
     },
     sifirla,
     el(liste) {
@@ -1025,6 +1071,7 @@ export function kur(kap, { ag, cizim, kamera, ben: benAl, toast = () => {}, otur
       yonetim.hidden = !yonetici();
       if (menuAcik && !menuAcik.isConnected) menuAcik = null;
       perdeCiz(durumSon.perde || null);
+      if (sonSayac) sayacCiz();
       const uyuyor = !!(durumSon.perde && durumSon.perde.uyuyor);
       const bilesenler = durumSon.bilesenler || [];
       const bos = !!durumSon.renkler && !uyuyor && !bilesenler.length && (!durumSon.kilit || yonetici());

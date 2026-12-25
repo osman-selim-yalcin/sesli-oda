@@ -9,8 +9,11 @@ const SIMGELER = ['+', '=', '-', '_', '?'];
 const PARCALAR = ['kart', 'deste', 'zar', 'pul', 'figur', 'tahta'];
 
 // eylem: kontrol.mjs'in uyguladığı iş; tuslar: normalleştirilmiş tuşlar (bkz. tusAdi); etiket/ne: listede görünen.
+// rakam: tuş, düzenin o tuşa yazdığı simgeden değil fiziksel rakam tuşundan çözülür (bkz. rakamTusu): Shift+4 Türkçe Q'da
+// '+' yazsa da 4'tür.
 export const KISAYOLLAR = [
-  { eylem: 'cek', grup: 'Kartlar ve desteler', tuslar: RAKAMLAR, hedef: ['deste'], etiket: '1 – 9, 0', ne: 'Destenin üstündeyken: o kadar kartı ele çek (0 = 10 kart)' },
+  { eylem: 'cek', grup: 'Kartlar ve desteler', tuslar: RAKAMLAR, shift: false, hedef: ['deste'], etiket: '1 – 9, 0', ne: 'Destenin üstündeyken: o kadar kartı ele çek (0 = 10 kart)' },
+  { eylem: 'masayaAc', grup: 'Kartlar ve desteler', tuslar: RAKAMLAR, rakam: true, shift: true, hedef: ['deste'], etiket: 'Shift+1 – 9, 0', ne: 'Destenin üstündeyken: o kadar kartı destenin yanına yan yana açık koy (0 = 10 kart)' },
   { eylem: 'cekBir', grup: 'Kartlar ve desteler', tuslar: ['h'], hedef: ['deste'], etiket: 'H', ne: 'Destenin üstündeyken: üstteki kartı ele çek' },
   { eylem: 'elineAl', grup: 'Kartlar ve desteler', tuslar: ['h'], hedef: ['kart'], etiket: 'H', ne: 'Kartın üstündeyken: kartı eline al' },
   { eylem: 'karistir', grup: 'Kartlar ve desteler', tuslar: ['k'], hedef: ['deste'], etiket: 'K', ne: 'Destenin üstündeyken: desteyi karıştır' },
@@ -32,9 +35,10 @@ export const KISAYOLLAR = [
   { eylem: 'kaydir', grup: 'Kamera', tuslar: ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'], etiket: '← ↑ → ↓', ne: 'Kamerayı kaydır' },
   { eylem: 'yaklas', grup: 'Kamera', tuslar: ['+', '=', '-', '_'], etiket: '+ / -', ne: 'Yakınlaştır / uzaklaştır' },
   { eylem: 'dondur', grup: 'Kamera', tuslar: ['q', 'e'], hedef: [null, 'zar', 'pul'], etiket: 'Q / E', ne: 'Boş yerdeyken: masayı sola / sağa döndür' },
+  { eylem: 'cokluSec', grup: 'Genel', tuslar: [], etiket: '⌘ / Ctrl + tık', ne: 'Parçayı seçime ekle ya da çıkar (Mac: ⌘, ötekiler: Ctrl); seçili parçalardan birini sürükle: hepsi birlikte taşınır' },
   { eylem: 'isaret', grup: 'Genel', tuslar: ['p'], etiket: 'P', ne: 'İmlecin altındaki noktayı herkese göster (dokunmatikte boş yere uzun bas)' },
   { eylem: 'liste', grup: 'Genel', tuslar: ['?'], etiket: '?', ne: 'Bu kısayol listesini aç / kapat' },
-  { eylem: 'iptal', grup: 'Genel', tuslar: ['Escape'], etiket: 'Esc', ne: 'Vazgeç: taşımayı ve elindeki kart seçimini iptal et, menüyü ve listeyi kapat' },
+  { eylem: 'iptal', grup: 'Genel', tuslar: ['Escape'], etiket: 'Esc', ne: 'Vazgeç: taşımayı, elindeki kart seçimini ve çoklu seçimi iptal et, menüyü ve listeyi kapat' },
 ];
 
 // Klavye olayını tabloda aranan tek tuş adına çevirir: rakamlar (üst sıra ve sayı tuşları), küçük harf, '?'.
@@ -57,11 +61,21 @@ export function tusAdi(e) {
   return key;
 }
 
+// Basılan fiziksel rakam tuşu ('0'–'9': üst sıra ya da sayı tuşları); rakam tuşu değilse null.
+export function rakamTusu(e) {
+  const code = typeof e.code === 'string' ? e.code : '';
+  const m = /^(?:Digit|Numpad)(\d)$/.exec(code);
+  if (m) return m[1];
+  return typeof e.key === 'string' && /^\d$/.test(e.key) ? e.key : null;
+}
+
 // Tuşu ve imlecin altındaki parçanın türünü (kart/deste/zar/pul/figur/tahta ya da null) eşleyen kısayol; yoksa null.
 // Dönüş: { eylem, tus, girdi } (girdi: tablodaki satır).
 export function kisayolBul(e, hedefTur = null) {
-  const tus = tusAdi(e);
+  const yazilan = tusAdi(e);
+  const rakam = rakamTusu(e);
   for (const k of KISAYOLLAR) {
+    const tus = k.rakam ? rakam : yazilan;
     if (!k.tuslar.includes(tus)) continue;
     if (k.shift !== undefined && k.shift !== !!e.shiftKey) continue;
     if (k.hedef && !k.hedef.includes(hedefTur)) continue;

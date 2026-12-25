@@ -127,13 +127,15 @@ function islem(o, ad = BEN) {
       if (!Number.isInteger(adet) || adet < 1 || adet > 10) return { error: 'Kart sayısı 1 ile 10 arasında olmalı.' };
       if (!d.kartlar.length) return { error: 'Deste boş.' };
       const el = o.hedef === 'el';
-      if (!el && adet > 1) return { error: 'Masaya tek kart çekilir.' };
+      const aralik = el || adet === 1 ? 0 : o.hedef && o.hedef.aralik;
+      if (!el && adet > 1 && (typeof aralik !== 'number' || !aralik)) return { error: 'Masaya tek kart çekilir.' };
       const yer = el ? [0, 0] : kirp(o.hedef && o.hedef.x, o.hedef && o.hedef.z);
       if (!yer) return { error: 'Geçersiz konum.' };
       const idler = [];
       for (let i = 0; i < Math.min(adet, d.kartlar.length); i++) {
         const yeni = 'b' + seq++;
-        st.items.push({ id: yeni, tur: 'kart', kod: d.kartlar.pop(), x: yer[0], z: yer[1], aci: 0, acik: el ? false : d.acik, sahip: el ? ad : null });
+        const [x, z] = el ? yer : kirp(yer[0] + i * aralik, yer[1]);
+        st.items.push({ id: yeni, tur: 'kart', kod: d.kartlar.pop(), x, z, aci: 0, acik: el ? false : (o.hedef && o.hedef.acik === true) || d.acik, sahip: el ? ad : null });
         idler.push(yeni);
       }
       if (!d.kartlar.length) st.items.splice(st.items.indexOf(d), 1);
