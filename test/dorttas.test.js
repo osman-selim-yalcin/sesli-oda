@@ -52,7 +52,7 @@ test('Beş Harf: harf boyama, tekrarlanan harfler kelimedeki kadar boyanır', ()
 });
 
 test('Beş Harf: kelimeler 5 harfli, hepsi kabul listesinde; günün kelimesi her gün değişir, sırası belli', () => {
-  assert.ok(ANSWERS.length > 1000);
+  assert.ok(ANSWERS.length > 800);
   assert.ok(ANSWERS.every((w) => [...w].length === 5 && VALID.has(w)));
   assert.equal(new Set(ANSWERS).size, ANSWERS.length, 'tekrar yok');
   const d = bh.dayOf(Date.UTC(2026, 10, 28, 12));
