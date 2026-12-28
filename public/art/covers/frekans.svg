@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 240" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <linearGradient id="paper" x2=".18" y2="1">
+      <stop stop-color="#fffef4"/>
+      <stop offset="1" stop-color="#ffdda3"/>
+    </linearGradient>
+    <linearGradient id="ice" x2=".18" y2="1">
+      <stop stop-color="#69e2fe"/>
+      <stop offset="1" stop-color="#2565c6"/>
+    </linearGradient>
+    <linearGradient id="flame" x2=".18" y2="1">
+      <stop stop-color="#ff9182"/>
+      <stop offset="1" stop-color="#ca2753"/>
+    </linearGradient>
+    <linearGradient id="lemon" x2=".18" y2="1">
+      <stop stop-color="#ffec93"/>
+      <stop offset="1" stop-color="#fc8a24"/>
+    </linearGradient>
+    <linearGradient id="sea" x2=".18" y2="1">
+      <stop stop-color="#8bf1cc"/>
+      <stop offset="1" stop-color="#07838d"/>
+    </linearGradient>
+    <linearGradient id="grape" x2=".18" y2="1">
+      <stop stop-color="#cb93fc"/>
+      <stop offset="1" stop-color="#5844bf"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="240" cy="211" rx="109" ry="10" fill="#11152c" opacity=".42"/>
+  <g transform="translate(103 84) rotate(0) scale(0.86)">
+    <path d="M0 -15 Q2 -1 13 0 Q1 2 0 15 Q-1 2 -13 0 Q-2 -2 0 -15" fill="#ff7fb0" stroke="none" stroke-width="4"/>
+  </g>
+  <g transform="translate(369 54) rotate(0) scale(0.58)">
+    <path d="M0 -15 Q2 -1 13 0 Q1 2 0 15 Q-1 2 -13 0 Q-2 -2 0 -15" fill="#fff1ca" stroke="none" stroke-width="4"/>
+  </g>
+  <g transform="translate(396 155) rotate(0) scale(0.75)">
+    <path d="M0 -15 Q2 -1 13 0 Q1 2 0 15 Q-1 2 -13 0 Q-2 -2 0 -15" fill="#ff7fb0" stroke="none" stroke-width="4"/>
+  </g>
+  <g transform="translate(143 177) rotate(0) scale(0.43)">
+    <path d="M0 -15 Q2 -1 13 0 Q1 2 0 15 Q-1 2 -13 0 Q-2 -2 0 -15" fill="#fff1ca" stroke="none" stroke-width="4"/>
+  </g>
+  <circle cx="80" cy="119" r="3" fill="#ff7fb0" stroke="none" stroke-width="3"/>
+  <circle cx="114" cy="148" r="2.5" fill="#fff1ca" stroke="none" stroke-width="3"/>
+  <circle cx="364" cy="140" r="4" fill="none" stroke="#ff7fb0" stroke-width="2"/>
+  <circle cx="332" cy="27" r="2.5" fill="#ff7fb0" stroke="none" stroke-width="3"/>
+  <circle cx="394" cy="92" r="2.5" fill="#fff1ca" stroke="none" stroke-width="3"/>
+  <g transform="translate(240 118) rotate(0) scale(1)">
+    <path d="M-122 62A122 122 0 0 1 122 62V74Q122 84 112 84H-112Q-122 84 -122 74Z" fill="url(#grape)" stroke="#11152c" stroke-width="4"/>
+    <path d="M-104 62A104 104 0 0 1 104 62Z" fill="url(#paper)" stroke="#11152c" stroke-width="4"/>
+    <path d="M0 62L3.6 -41.9A104 104 0 0 1 25.2 -38.9Z" fill="#ffd55c" stroke="#11152c" stroke-width="3"/>
+    <path d="M0 62L25.2 -38.9A104 104 0 0 1 45.6 -31.5Z" fill="#fc8a24" stroke="#11152c" stroke-width="3"/>
+    <path d="M0 62L45.6 -31.5A104 104 0 0 1 64.0 -20.0Z" fill="#2565c6" stroke="#11152c" stroke-width="3"/>
+    <path d="M0 62L64.0 -20.0A104 104 0 0 1 79.7 -4.8Z" fill="#fc8a24" stroke="#11152c" stroke-width="3"/>
+    <path d="M0 62L79.7 -4.8A104 104 0 0 1 91.8 13.2Z" fill="#ffd55c" stroke="#11152c" stroke-width="3"/>
+    <g transform="translate(0 62) rotate(14)"><path d="M-7 4L0-98 7 4Z" fill="url(#flame)" stroke="#11152c" stroke-width="4"/></g>
+    <circle cx="0" cy="62" r="17" fill="url(#flame)" stroke="#11152c" stroke-width="4"/>
+    <circle cx="0" cy="62" r="5" fill="#fff1ca"/>
+  </g>
+</svg>

@@ -211,6 +211,12 @@ const ICONS = {
     <rect p="T" x="11" y="29" width="7" height="7" rx="1.5"/>
     <rect p="F" x="20.5" y="29" width="7" height="7" rx="1.5"/>
     <rect p="T" x="30" y="29" width="7" height="7" rx="1.5"/>`,
+  // Frekans: yarım daire kadran, hedef dilimi ve ibre
+  frekans: `
+    <path p="if" d="M5.5 36a18.5 18.5 0 0 1 37 0z"/>
+    <path p="T" d="M24 36 26.5 17.7A18.5 18.5 0 0 1 36.5 22.5z"/>
+    <path d="M24 36 14.5 22.5"/>
+    <circle p="I" cx="24" cy="36" r="4"/>`,
   // Oyun öner: ampul ve artı
   oner: `
     <path p="if" d="M18.5 34c0-3.2-1.4-4.8-3.4-6.8A12.5 12.5 0 1 1 32.9 27.2c-2 2-3.4 3.6-3.4 6.8z"/>

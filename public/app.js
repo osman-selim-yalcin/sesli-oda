@@ -1588,8 +1588,8 @@ $('now-pop-room').onclick = () => {
 // / oda listesi, /uyeler (listede, yönetici); odanın içinde /oda/<id> sıra, /oda/<id>/gecmis, /oda/<id>/radyo,
 // /oda/<id>/oyunlar (oyun kartları), /oda/<id>/oyunlar/tier/<liste no>, /oda/<id>/oyunlar/kelime ...
 
-const GAMES = ['tier', 'timing', 'dino', 'yaprak', 'kelime', 'kodadi', 'memory', 'klotski', 'sayi', 'takimada', 'yedikapi', 'yorunge', 'kural', 'hedef', 'mantik', 'xox', 'dorttas', 'duvar', 'yapboz', 'masa', 'besharf', 'blackjack', 'arasinda', 'poker', 'pisti', 'batak', 'kemal', 'daktilo', 'okuma', 'peacock', 'oner'];
-const GAME_PATHS = { tier: 'tier', timing: 'sure', dino: 'dinozor', yaprak: 'kizil-yaprak', kelime: 'kelime', kodadi: 'kod-adi', memory: 'esini-bul', klotski: 'kaydirmaca', sayi: 'sayi-bulmaca', takimada: 'takimada', yedikapi: 'yedi-kapi', yorunge: 'yorunge-kusatmasi', kural: 'gizli-kural', hedef: 'hedef-sayi', mantik: 'mantik-tablosu', xox: 'ittirmeli-xox', dorttas: 'dort-tas', duvar: 'duvar', yapboz: 'yapboz', masa: 'masa', besharf: 'bes-harf', blackjack: 'blackjack', arasinda: 'arasinda', poker: 'poker', pisti: 'pisti', batak: 'batak', kemal: 'kemal', daktilo: 'daktilo', okuma: 'hizli-okuma', peacock: 'tavus', oner: 'oner' };
+const GAMES = ['tier', 'timing', 'dino', 'yaprak', 'kelime', 'kodadi', 'frekans', 'memory', 'klotski', 'sayi', 'takimada', 'yedikapi', 'yorunge', 'kural', 'hedef', 'mantik', 'xox', 'dorttas', 'duvar', 'yapboz', 'masa', 'besharf', 'blackjack', 'arasinda', 'poker', 'pisti', 'batak', 'kemal', 'daktilo', 'okuma', 'peacock', 'oner'];
+const GAME_PATHS = { tier: 'tier', timing: 'sure', dino: 'dinozor', yaprak: 'kizil-yaprak', kelime: 'kelime', kodadi: 'kod-adi', frekans: 'frekans', memory: 'esini-bul', klotski: 'kaydirmaca', sayi: 'sayi-bulmaca', takimada: 'takimada', yedikapi: 'yedi-kapi', yorunge: 'yorunge-kusatmasi', kural: 'gizli-kural', hedef: 'hedef-sayi', mantik: 'mantik-tablosu', xox: 'ittirmeli-xox', dorttas: 'dort-tas', duvar: 'duvar', yapboz: 'yapboz', masa: 'masa', besharf: 'bes-harf', blackjack: 'blackjack', arasinda: 'arasinda', poker: 'poker', pisti: 'pisti', batak: 'batak', kemal: 'kemal', daktilo: 'daktilo', okuma: 'hizli-okuma', peacock: 'tavus', oner: 'oner' };
 
 function viewPath(view) {
   const base = `/oda/${view.room}`;
@@ -2187,6 +2187,7 @@ function openGame(name) {
   if (name === 'dorttas') window.renderDorttas?.(); // public/dorttas.js
   if (name === 'duvar') window.renderDuvar?.(); // public/duvar.js
   if (name === 'kodadi') window.renderKodadi?.(); // public/kodadi.js
+  if (name === 'frekans') window.renderFrekans?.(); // public/frekans.js
   if (name === 'yapboz') window.renderYapboz?.(); // public/yapboz.js
   else window.leaveYapboz?.(); // açık yapboz kapanır, tutulan parça serbest kalır
   if (name === 'masa' && !$('games').hidden) { // gizli sayfada (geçmişte geri) açılmaz
@@ -4361,7 +4362,7 @@ function renderLobby(game) {
   // "Oyuncu bekleniyor".
   const n = lobby.players.length;
   const ready = n > 1;
-  const canStart = n >= (['kelime', 'kodadi', 'yorunge', 'takimada', 'yedikapi'].includes(game) ? 2 : 1);
+  const canStart = n >= (['kelime', 'kodadi', 'frekans', 'yorunge', 'takimada', 'yedikapi'].includes(game) ? 2 : 1);
   const headText = document.createElement('div');
   headText.className = 'lobby-head-text';
   headText.append(Object.assign(document.createElement('strong'), { className: 'lobby-name', textContent: `${def.title} lobisi` }),
@@ -4426,7 +4427,7 @@ function renderLobby(game) {
   actions.className = 'lobby-actions';
   if (host) {
     const start = withIcon(lobbyButton(`Başlat (${lobby.players.length} kişi)`, 'primary', () => lobbyEmit('lobby:start', game)), 'play');
-    if (['kodadi', 'yorunge', 'takimada', 'yedikapi'].includes(game)) start.disabled = !canStart;
+    if (['kodadi', 'frekans', 'yorunge', 'takimada', 'yedikapi'].includes(game)) start.disabled = !canStart;
     actions.append(start);
     actions.append(withIcon(lobbyButton('Lobiden çık', 'ghost', () => lobbyEmit('lobby:leave', game)), 'logout'));
     actions.append(lobbyButton('Lobiyi kapat', 'ghost danger', () => lobbyEmit('lobby:cancel', game)));
@@ -8176,6 +8177,7 @@ function applyJoin(res) {
   window.setDorttas?.(res.dorttas); // public/dorttas.js
   window.setDuvar?.(res.duvar); // public/duvar.js
   window.setKodadi?.(res.kodadi); // public/kodadi.js
+  window.setFrekans?.(res.frekans); // public/frekans.js
   window.setYapboz?.(res.yapboz); // public/yapboz.js
   window.setBesharf?.(res.besharf); // public/besharf.js
   window.setKart?.(res.kart); // public/kart.js
@@ -8912,6 +8914,7 @@ const GAME_INFO = {
   peacock: { hue: 185, group: 'Hız ve refleks', desc: 'Yakında', soon: true },
   kelime: { hue: 265, group: 'Birlikte', desc: 'Biri anlatır, diğerleri bilir', players: '2–6 kişi' },
   kodadi: { hue: 15, group: 'Birlikte', desc: 'Takımına tek kelimelik ipucu ver, gizli ajanları bul', players: '2–10 kişi' },
+  frekans: { hue: 335, group: 'Birlikte', desc: 'Tek ipucuyla takımının ibresini gizli hedefe götür', players: '2–10 kişi' },
   yapboz: { hue: 18, group: 'Birlikte', desc: 'Aynı yapbozu odayla birlikte çöz', players: 'Herkes' },
   masa: { hue: 160, group: 'Birlikte', desc: '7 kutu oyunu ve serbest masa', players: 'Herkes' },
   tier: { hue: 35, group: 'Birlikte', desc: 'Birlikte sıralama listeleri', players: 'Herkes' },

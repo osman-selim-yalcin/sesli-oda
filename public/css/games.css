@@ -4252,3 +4252,102 @@ html.yz-open, html.yz-open body { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .masa-el-yuz, .masa-arac { transition: none; }
 }
+
+/* ---------- Frekans / Wavelength (public/frekans.js) ----------
+   Gece laciverti masa, krem kadran yüzü, dönerek açılan kapak ve kırmızı ibre. Renkler oyunun içeriğidir, temadan gelmez. */
+.frekans {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; container: frekans / inline-size;
+  --fk-night: #1b1d3a; --fk-deep: #10112a; --fk-line: rgba(255, 255, 255, .14);
+  --fk-ink: #f6f0e2; --fk-dim: #b9b6d0; --fk-cream: #f8edd3; --fk-dark: #1a1730;
+  --fk-lid: #3f7f93; --fk-red: #e2343f;
+  --fk-p2: #f6c945; --fk-p3: #ee7f2d; --fk-p4: #274690;
+  --fk-sol: #4fd0bd; --fk-sag: #ff8fc0;
+}
+.frekans #frekans-status { flex: 1; min-width: 0; }
+.frekans-play { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.fk-table {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; padding: 20px; border-radius: var(--radius-l, 20px);
+  color: var(--fk-ink); background: radial-gradient(ellipse 80% 60% at 50% 45%, #2b2d57, var(--fk-night) 60%, var(--fk-deep));
+}
+.frekans-play[hidden], .fk-stage[hidden], .fk-clue[hidden], .fk-log[hidden] { display: none; }
+
+.fk-teams { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 12px; }
+.fk-team { --team: var(--fk-sol); display: grid; align-content: start; gap: 10px; padding: 12px 14px; border-radius: 14px; background: rgba(0, 0, 0, .24); border: 2px solid var(--fk-line); transition: border-color 200ms var(--ease); }
+.fk-team.sag { --team: var(--fk-sag); }
+.fk-team.turn, .fk-team.won { border-color: var(--team); }
+.fk-team-head { display: flex; align-items: center; gap: 8px; min-height: 30px; }
+.fk-team-head strong { flex: 1; min-width: 0; font: 700 16px/1.2 var(--font-display); color: var(--team); }
+.fk-score { font: 800 28px/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.fk-gain { padding: 2px 8px; border-radius: var(--radius-pill); background: var(--team); color: var(--fk-dark); font-size: 13px; font-weight: 800; }
+.fk-members { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.fk-member { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 3px 10px 3px 3px; border-radius: var(--radius-pill); background: rgba(255, 255, 255, .1); font-size: 13px; }
+.fk-member .avatar { width: 24px; height: 24px; font-size: 10px; flex: none; }
+.fk-member-name { min-width: 0; overflow-wrap: anywhere; }
+.fk-member.me { font-weight: 700; background: rgba(255, 255, 255, .2); }
+.fk-member.psychic { background: var(--team); color: var(--fk-dark); }
+.fk-member small { font-weight: 800; }
+.fk-track { height: 6px; border-radius: 3px; overflow: hidden; background: rgba(255, 255, 255, .12); }
+.fk-track::after { content: ''; display: block; height: 100%; background: var(--team); transform: scaleX(var(--fill)); transform-origin: left; transition: transform 500ms var(--ease); }
+
+.fk-stage { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; justify-items: center; }
+.fk-clue { margin: 0; max-width: 100%; padding: 8px 20px; border-radius: 12px; background: var(--fk-cream); color: var(--fk-dark); font: 800 clamp(20px, 4.6cqi, 30px)/1.2 var(--font-display); overflow-wrap: anywhere; text-align: center; }
+.fk-dial { display: block; width: min(560px, 100%); height: auto; overflow: visible; border-radius: 12px; }
+.fk-dial.can-turn { cursor: grab; touch-action: none; }
+.fk-dial.dragging { cursor: grabbing; }
+.fk-dial:focus { outline: none; }
+.fk-dial:focus-visible { outline: 3px solid var(--fk-cream); outline-offset: 6px; }
+.fk-rim { fill: #0b0c20; }
+.fk-ticks { stroke: var(--fk-dim); stroke-width: 1.5; }
+.fk-face { fill: var(--fk-cream); }
+.fk-band.p2 { fill: var(--fk-p2); }
+.fk-band.p3 { fill: var(--fk-p3); }
+.fk-band.p4 { fill: var(--fk-p4); }
+#fk-bands text { font: 800 15px/1 var(--font-display); text-anchor: middle; dominant-baseline: central; fill: var(--fk-dark); }
+#fk-bands text:nth-last-of-type(3) { fill: #fff; }
+.fk-lid { transform-origin: 200px 200px; transition: transform 800ms cubic-bezier(.6, 0, .2, 1); }
+.fk-lid.open { transform: rotate(180deg); }
+.fk-lid path { fill: var(--fk-lid); }
+.fk-stars { fill: rgba(255, 255, 255, .55); }
+.fk-needle { transform-origin: 200px 200px; transition: transform 90ms linear; }
+.fk-needle path { fill: var(--fk-red); }
+.fk-dial.dragging .fk-needle { transition: none; }
+.fk-hub { fill: var(--fk-red); }
+.fk-hub-dot { fill: #8f1720; }
+.fk-card { display: grid; grid-template-columns: 1fr 1fr; width: min(560px, 100%); border-radius: 12px; overflow: hidden; color: var(--fk-dark); font: 700 clamp(15px, 3.4cqi, 20px)/1.25 var(--font-display); }
+.fk-card span { display: flex; align-items: center; min-width: 0; padding: 12px 14px; overflow-wrap: anywhere; }
+.fk-card span:first-child { background: #f3c7a6; }
+.fk-card span:last-child { background: #a9d5dc; justify-content: flex-end; text-align: right; }
+
+.fk-action { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; justify-items: center; text-align: center; }
+.fk-note { margin: 0; color: var(--fk-dim); font-size: 14px; line-height: 1.45; }
+.fk-note.strong { color: var(--fk-ink); font-size: 16px; font-weight: 700; }
+.fk-note.big { color: var(--fk-ink); font: 800 20px/1.2 var(--font-display); }
+.fk-note.error { color: #ff9c9c; font-weight: 700; }
+.fk-winner { margin: 0; font: 800 clamp(22px, 5cqi, 32px)/1.15 var(--font-display); color: var(--fk-p2); }
+.fk-winner.sol { color: var(--fk-sol); }
+.fk-winner.sag { color: var(--fk-sag); }
+.fk-row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.fk-clue-form { display: flex; flex-wrap: wrap; gap: 8px; width: min(560px, 100%); }
+.fk-clue-form input { flex: 1; min-width: min(220px, 100%); background: var(--fk-cream); color: var(--fk-dark); border-color: transparent; font-size: 16px; }
+.fk-clue-form input::placeholder { color: #6b6480; }
+.fk-table button:not(.primary) { background: rgba(255, 255, 255, .12); color: var(--fk-ink); border-color: rgba(255, 255, 255, .28); }
+.fk-table button:not(.primary):hover:where(:not(:disabled)) { background: rgba(255, 255, 255, .22); }
+.fk-table .fk-side { min-width: 140px; min-height: 48px; justify-content: center; font-weight: 700; }
+.fk-side + .fk-side .ic { transform: rotate(180deg); }
+.fk-table .fk-side.active { background: var(--fk-cream); color: var(--fk-dark); border-color: var(--fk-cream); }
+
+.fk-log { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.fk-log li { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; max-width: 100%; padding: 5px 11px; border-radius: 10px; background: var(--surface-2); border-left: 4px solid #2f9f8e; font-size: 13px; }
+.fk-log li.sag { border-left-color: #d65a92; }
+.fk-log-clue { overflow-wrap: anywhere; }
+.fk-log small { color: var(--muted); }
+
+@container frekans (max-width: 560px) {
+  .fk-table { padding: 14px 12px; gap: 14px; }
+  .fk-teams { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .fk-team { padding: 8px 10px; gap: 6px; }
+  .fk-table .fk-side { min-width: 0; flex: 1 1 130px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fk-lid, .fk-needle, .fk-track::after { transition: none; }
+}

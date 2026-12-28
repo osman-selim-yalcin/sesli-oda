@@ -24,7 +24,7 @@ iki oda birleşince 20 kişi (her odadan 10). Site yöneticisi bu sayıya girmez
 - Ses efektleri; herkes kendi efektini de yükleyebilir
 - Ekran paylaşımı (Chrome/Edge'de sekme sesiyle birlikte)
 - Oyunlar (üst çubuktaki sekme; oyundayken müzik ve sesli sohbet sürer): tier list (ortak tahtada
-  yazılı/resimli kartlar), süre tahmini ve süre yarışı, dinozor koşusu, kelime, eşini bul, sayı bulmaca,
+  yazılı/resimli kartlar), süre tahmini ve süre yarışı, dinozor koşusu, kelime, Kod Adı, Frekans, eşini bul, sayı bulmaca,
   hedef sayı, gizli kural, mantık tablosu, İttirmeli XOX, Dört Taş, Duvar, Beş Harf (günlük kelime, Türkçe ve İngilizce), daktilo düellosu, kaydırmaca, hızlı okuma. Çok kişili oyunlar
   "Oda kur" lobisinden başlar (lobide odadaki herkes ve bot; kelime 6, dinozor 7, sayı bulmaca, İttirmeli XOX, Dört Taş ve Duvar 2 kişiyle
   sınırlı). Skor tabloları bütün odalarda ortaktır.
@@ -40,6 +40,7 @@ iki oda birleşince 20 kişi (her odadan 10). Site yöneticisi bu sayıya girmez
   Yedi Kapı, özgün zindan karşılaşmaları, ekipman, iksir ve yardım teklifleriyle 10. seviyeye oynanır.
   İkisi de 2–4 oyunculudur. Dev’in bağlı olduğu sunucu oyunu henüz desteklemiyorsa, oyun kartından
   bota karşı veya aynı cihazda oynanabilir.
+- **Frekans** (Oyunlar → Birlikte): Wavelength kuralları. Medyum gizli hedefi görür ve tek ipucu verir, takımı ibreyi çevirir, rakip hedefin yönünü tahmin eder. 4 ve üstü kişi iki takım (10 puan), 2–3 kişi ortak mod (7 kart). Kartlar `games/frekans-kartlar.js`'te, her kart iki dilli.
 - **Masa** (Oyunlar → Birlikte): odadaki herkesin aynı anda kullandığı 3D bir serbest masa. Hazır oyunlar tek tıkla kurulur: Kervan Yolu, Yayla Köyü, Batık Mağara, Gizli Meclis, Köylüler ve Vampirler, Aramızdaki Yabancı, Renkli Sayılar; kuralları araç çubuğundaki "Kurallar"dan okunur (kuralları masa uygulamaz, siz oynarsınız). Kendi masanı da kurabilirsin: deste (isteğe bağlı jokerli), zar, 8 renk pul, figürler ve yüklenen tahta resimleri. Kartı tıklayıp ya da sürükleyip taşırsın; kart çevrilir, deste karıştırılır, bir kart ele çekilir ya da herkese dağıtılır. Elindeki kartları yalnız sen görürsün, başkalarınınkiler masada kapalı durur. `P` (dokunmatikte boş yere uzun basma) bir noktayı herkese işaret eder. "Perde" seçtiklerin dışındakilerin masasını kapatır; uyuyanlara sunucu masadan hiçbir şey göndermez (ses açık kalır). Oda sahibi masayı kilitleyebilir ya da temizleyebilir. Touchpad'de iki parmakla kaydır, kıstırarak yakınlaştır, ⇧ ile döndür; klavyede oklar, `+`/`-`, `Q`/`E`, `C` (hazır açılar), `F` (çevir), `M` (menü); imleç destenin üstündeyken rakamlar o kadar kartı ele çeker, `K` karıştırır, `A` elindeki kartı destenin üstüne ekler, `Shift+R` bütün zarları atar. Kısayol listesi `?` ile açılır. Masa odanın kaydıyla birlikte saklanır. Ayrıntı: `docs/superpowers/specs/2026-12-15-masa-3d-design.md`.
 - Ses kaydı: müzik dahil ya da sadece konuşmalar, MP3 veya WebM olarak iner. Kayıt sadece kaydedenin
   bilgisayarına iner, sunucuya gitmez.
